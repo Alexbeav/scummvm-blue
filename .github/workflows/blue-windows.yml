@@ -7,6 +7,11 @@ name: ScummVM Blue Windows build
 
 on:
   workflow_dispatch:
+    inputs:
+      engines:
+        description: Engines to build. "default" = upstream's default set plus blackdahlia; otherwise a comma-separated list, for example tinsel,blackdahlia
+        required: true
+        default: default
 
 permissions:
   contents: read
@@ -48,10 +53,15 @@ jobs:
       - name: Call create_project
         # Default engine set (as upstream releases), plus the engines this
         # fork adds. Tinsel (Discworld Noir) is a default engine.
+        env:
+          ENGINES: ${{ inputs.engines }}
         run: |
           mkdir build-scummvm
           cd build-scummvm
-          ../devtools/create_project/cmake/Debug/create_project.exe .. --msvc --vcpkg --enable-engine=blackdahlia --enable-faad --enable-gif --enable-mikmod --enable-mpeg2 --enable-vpx
+          if ($env:ENGINES -eq 'default') { $sel = @('--enable-engine=blackdahlia') }
+          else { $sel = @('--disable-all-engines', "--enable-engine=$env:ENGINES") }
+          ../devtools/create_project/cmake/Debug/create_project.exe .. --msvc --vcpkg @sel --enable-faad --enable-gif --enable-mikmod --enable-mpeg2 --enable-vpx
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@v2
       - name: Install vcpkg packages
