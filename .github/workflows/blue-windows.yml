@@ -14,7 +14,7 @@ permissions:
 jobs:
   windows-x64:
     name: Windows x64 release build
-    runs-on: windows-2025-vs2026
+    runs-on: windows-2022
     env:
       CONFIGURATION: Release
       PLATFORM: x64
