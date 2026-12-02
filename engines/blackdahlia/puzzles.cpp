@@ -37,6 +37,7 @@ Puzzle::Puzzle(BlackDahliaEngine *vm, const char *library) : _vm(vm), _ok(true),
 }
 
 Puzzle::~Puzzle() {
+	_vm->_ctlPuzzleInfo.clear();
 	_vm->unmountPuzzleLibraries();
 }
 
@@ -144,7 +145,7 @@ bool Puzzle::input(PuzzleInput &in) {
 			in.rdown = true;
 			break;
 		case Common::EVENT_KEYDOWN:
-			if (ev.kbd.keycode == Common::KEYCODE_d && (ev.kbd.flags & Common::KBD_CTRL))
+			if (ev.kbd.keycode == Common::KEYCODE_d && (ev.kbd.flags & Common::KBD_CTRL) && !_vm->_ctlPlayer)
 				_vm->_console->attach();
 			else if (ev.kbd.keycode == Common::KEYCODE_ESCAPE) {
 				// a held Esc (from skipping the movie before the puzzle) does not leave it
@@ -221,6 +222,32 @@ bool Puzzle::opaqueAt(const PalImage &img, const Common::Point &pos, const Commo
 	return (int)c != img.keyColor;
 }
 
+Common::Point Puzzle::opaquePoint(const PalImage &img, const Common::Point &pos) {
+	int sx = 0, sy = 0, n = 0;
+	for (int y = 0; y < img.surf.h; y++)
+		for (int x = 0; x < img.surf.w; x++)
+			if ((int)*(const byte *)img.surf.getBasePtr(x, y) != img.keyColor) {
+				sx += x;
+				sy += y;
+				n++;
+			}
+	if (!n)
+		return Common::Point(-1, -1);
+	const int cx = sx / n, cy = sy / n;
+	int best = -1;
+	Common::Point p(-1, -1);
+	for (int y = 0; y < img.surf.h; y++)
+		for (int x = 0; x < img.surf.w; x++)
+			if ((int)*(const byte *)img.surf.getBasePtr(x, y) != img.keyColor) {
+				const int d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+				if (best < 0 || d < best) {
+					best = d;
+					p = Common::Point(pos.x + x, pos.y + y);
+				}
+			}
+	return p;
+}
+
 bool Puzzle::closeup(const PalImage &img) {
 	clearView();
 	drawScreen(img, (kScreenWidth - img.surf.w) / 2, (kScreenHeight - img.surf.h) / 2);
@@ -242,11 +269,15 @@ void Puzzle::wait(uint32 ms) {
 
 // ---------------------------------------------------------------------------
 // Puzzle 0 (C02A, gun drawer): Pete's desk drawer. His to-do list lies on top
-// of the revolver; drag it aside to uncover the gun, click the list (without
-// dragging) to read it, click the gun to take it (sets the flag given by the
-// script, i.e. the revolver inventory item). Esc / right click leaves.
-// bd_win.exe 0x41bcfc; art p0\puzzle.pl: C02Z11B.PCX (drawer), C02Z11C.BBM
-// (list), C02Z11A.PCX (list close-up).
+// of the revolver; drag it up the drawer to uncover the gun, click the list
+// (without dragging) to read it, click the gun to take it (sets the flag given
+// by the script, i.e. the revolver inventory item). Clicking the drawer
+// elsewhere, Esc or right click leaves.
+// bd_win.exe 0x41bcfc: three controls, tested in this order: the list (opaque
+// pixels only), the gun (rectangle), the drawer (whole view, leaves). The list
+// moves only with the vertical mouse motion, from y 84 up to y 36, and follows
+// the line from (174, 84) to (129, 36). Art p0\puzzle.pl: C02Z11B.PCX
+// (drawer), C02Z11C.BBM (list), C02Z11A.PCX (list close-up).
 
 class DrawerPuzzle : public Puzzle {
 public:
@@ -262,13 +293,22 @@ void DrawerPuzzle::run(int itemFlag) {
 	}
 	debugC(1, kDebugScript, "Drawer puzzle started (gun flag %d = %d)", itemFlag, _vm->flag(itemFlag));
 	const Common::Rect gun(246, 174, 246 + 164, 174 + 66);
-	// the list slides along the drawer floor from its resting place (174, 84)
-	// to the left, up to 150 pixels
-	const int restX = 174, minX = restX - 150, baseY = 84;
-	Common::Point pos(restX, baseY);
+	const int restY = 84, topY = 36, restX = 174, topX = 129;
+	// x of the list for each y, a Bresenham line as the original builds it
+	int lineX[restY - topY + 1];
+	for (int y = topY, x = topX, err = (restY - topY) / 2; y <= restY; y++) {
+		lineX[y - topY] = x;
+		err -= restX - topX;
+		if (err < 0) {
+			x++;
+			err += restY - topY;
+		}
+	}
+	Common::Point pos(restX, restY);
 	bool taken = _vm->flag(itemFlag) != 0;
 	bool dragging = false;
-	Common::Point grab, pressAt;
+	int grabY = 0;
+	Common::Point pressAt;
 	PuzzleInput in;
 	while (input(in)) {
 		Common::Point m = toView(in.mouse);
@@ -278,17 +318,19 @@ void DrawerPuzzle::run(int itemFlag) {
 			pressAt = m;
 			if (opaqueAt(list, pos, m)) {
 				dragging = true;
-				grab = Common::Point(m.x - pos.x, m.y - pos.y);
+				grabY = pos.y - m.y;
 			} else if (!taken && gun.contains(m)) {
 				debugC(1, kDebugScript, "Drawer puzzle: gun taken");
 				_vm->_flags[itemFlag] = 1;
 				break;
+			} else if (Common::Rect(bg.surf.w, bg.surf.h).contains(m)) {
+				debugC(1, kDebugScript, "Drawer puzzle: left by clicking the drawer");
+				break;
 			}
 		}
 		if (dragging && in.held) {
-			pos.x = CLIP<int>(m.x - grab.x, minX, restX);
-			// the drawer floor slopes slightly towards the viewer
-			pos.y = baseY + (restX - pos.x) / 6;
+			pos.y = CLIP<int>(m.y + grabY, topY, restY);
+			pos.x = lineX[pos.y - topY];
 		}
 		if (dragging && in.up) {
 			dragging = false;
@@ -659,18 +701,18 @@ void GlassPuzzle::run(bool red) {
 		}
 		savePositions();
 		render(lifted, carrying ? cur : (lifted >= 0 ? _pos[lifted] : cur));
+		_vm->_ctlPuzzleInfo.clear();
+		for (int i = 0; i < kPieces; i++)
+			_vm->_ctlPuzzleInfo.push_back(Common::String::format("glass %d at %d,%d size %d,%d%s", i, _pos[i].x, _pos[i].y,
+				_piece[i].surf.w, _piece[i].surf.h, i == lifted ? (carrying ? " carried" : " dragged") : ""));
 	}
 	savePositions();
 }
 
 // ---------------------------------------------------------------------------
 // Puzzle 11 (C15B, a wall safe): a 60-number combination dial and a handle.
-// Clicking the left/right half of the dial turns it one number either way.
-// The combination 19-6-33 is dialled right to 19, left past 6 once and on to
-// 6 the second time, then right to 33; pulling the handle then opens the safe
-// and sets the script flag. Typing MASTERLOCK opens it too. Clicking above or
-// below the safe plate (or Esc) leaves.
-// bd_win.exe 0x41ead0; art p11\puzzle.pl; combination table 0x497768.
+// Typing MASTERLOCK opens it too. Clicking above or below the safe plate (or
+// Esc) leaves. Art p11\puzzle.pl.
 
 class SafePuzzle : public Puzzle {
 public:
@@ -678,21 +720,27 @@ public:
 	void run(int flagNum);
 };
 
+// Winslow's wall safe. Follows bd_win.exe 0x41ead0: the dial has 60 positions;
+// a click on the left half (405,170 100x155) turns it one number up, a click
+// on the right half (506,170 100x155) one number down. The combination
+// (19, 6, 33; table 0x497768) is read as on a real safe: turn down to the first
+// number, then up, passing the first number exactly once, to the second, then
+// down to the third without passing the second, and pull the handle. Turning
+// the wrong way in the middle resets the entry.
 void SafePuzzle::run(int flagNum) {
 	PalImage bg, handle;
 	FrameSet dial;
 	if (!_ok || !load("p11_bg.pcx", bg) || !load("handle.bbm", handle) || !loadFrames("p11_dial.smk", dial))
 		return;
 	static const int kCombo[3] = { 19, 6, 33 };
-	const int n = dial.size();
+	const int n = dial.size(); // 60
 	// backdrop centred at (20, 15); dial at (451, 153) and handle at (0, 189) on it
 	const Common::Point dialPos(471, 168), handlePos(20, 204);
-	const int mid = dialPos.x + dial[0].surf.w / 2;
-	const Common::Rect turnLeft(mid - 100, 170, mid, 325), turnRight(mid, 170, mid + 100, 325);
-	int value = 0;
-	// turn history: one entry per run of clicks in the same direction
-	struct Turn { int dir, end, hits; };
-	Common::Array<Turn> turns;
+	const Common::Rect turnUp(405, 170, 505, 325), turnDown(506, 170, 606, 325);
+	int value = 0;          // dial number shown (frame index)
+	int last = 99;          // number the dial stopped at before the current turn
+	int entered[2] = { 99, 99 };
+	int phase = 0, passes = 0;
 	Common::String typed;
 	bool open = false;
 	PuzzleInput in;
@@ -709,34 +757,59 @@ void SafePuzzle::run(int flagNum) {
 		}
 		bool overHandle = opaqueAt(handle, handlePos, m);
 		if (in.down) {
-			int dir = turnLeft.contains(m) ? -1 : (turnRight.contains(m) ? 9 : 0);
-			if (dir) {
-				value = (value + dir + n) % n;
-				sound("lock.wav");
-				if (turns.empty() || turns.back().dir != dir) {
-					Turn t = { dir, value, 0 };
-					turns.push_back(t);
+			int ctl = turnUp.contains(m) ? 0 : turnDown.contains(m) ? 1 : overHandle ? 2 : -1;
+			if (ctl < 0) {
+				if (m.y < 128 || m.y >= 352)
+					break;
+			} else {
+				if (ctl == 0)
+					value = (value + 1) % n;
+				else if (ctl == 1)
+					value = (value + n - 1) % n;
+				sound(ctl == 2 ? "handle.wav" : "lock.wav");
+				if (phase == 0) {
+					if (ctl == 1) {
+						last = value;
+					} else if (ctl == 0) {
+						entered[0] = last;
+						phase = 1;
+					}
+				} else if (phase == 1) {
+					if (ctl == 1) {
+						if (passes == 1) {
+							entered[1] = last;
+							phase = 2;
+						} else {
+							entered[0] = entered[1] = last = 99;
+							phase = 0;
+						}
+						passes = 0;
+					} else if (ctl == 0) {
+						if (value == entered[0])
+							passes++;
+						last = value;
+					}
+				} else {
+					if (ctl == 1) {
+						if (value == entered[1])
+							passes++;
+						last = value;
+					} else if (ctl == 0) {
+						entered[0] = entered[1] = last = 99;
+						phase = 0;
+						passes = 0;
+					} else if (passes == 0 && entered[0] == kCombo[0] && entered[1] == kCombo[1] && value == kCombo[2]) {
+						open = true;
+					}
 				}
-				turns.back().end = value;
-				if (value == kCombo[1])
-					turns.back().hits++;
-			} else if (overHandle) {
-				sound("handle.wav");
-				uint k = turns.size();
-				if (k >= 3 && turns[k - 3].dir == 1 && turns[k - 3].end == kCombo[0] &&
-				    turns[k - 2].dir == -1 && turns[k - 2].end == kCombo[1] && turns[k - 2].hits == 2 &&
-				    turns[k - 1].dir == 1 && turns[k - 1].end == kCombo[2])
-					open = true;
-				else
-					turns.clear();
-			} else if (m.y < 128 || m.y >= 352) {
-				break;
 			}
 		}
+		_vm->_ctlPuzzleInfo.clear();
+		_vm->_ctlPuzzleInfo.push_back(Common::String::format("safe value %d phase %d passes %d", value, phase, passes));
 		backdrop(bg);
 		drawScreen(dial[value], dialPos.x, dialPos.y);
 		drawScreen(handle, handlePos.x, handlePos.y);
-		_vm->setCursor(overHandle || turnLeft.contains(m) || turnRight.contains(m) ? 9 : 0);
+		_vm->setCursor(overHandle || turnUp.contains(m) || turnDown.contains(m) ? 9 : 0);
 		show();
 	}
 	if (open) {
@@ -843,6 +916,19 @@ void LockboxPuzzle::run(int flagNum) {
 	PuzzleInput in;
 	while (!won && input(in)) {
 		Common::Point m = in.mouse;
+		_vm->_ctlPuzzleInfo.clear();
+		for (int k = 0; k < kRegions; k++)
+			if (R[k].en) {
+				// a part that can be dragged now, the way it moves, and a point on it
+				Common::Point p = opaquePoint(_mask[R[k].mask], Common::Point(R[k].x, R[k].y));
+				_vm->_ctlPuzzleInfo.push_back(Common::String::format("lockbox region %d at %d,%d", k, p.x, p.y));
+			}
+		{
+			Common::String d = "lockbox done";
+			for (int k = 0; k < kActs; k++)
+				d += Common::String::format(" %d", A[k].done);
+			_vm->_ctlPuzzleInfo.push_back(d + Common::String::format(" wheel %d", wheel));
+		}
 		if (in.key == 27 || in.rdown)
 			break;
 		if (in.key > 0 && in.key < 128 && Common::isAlpha(in.key)) {
@@ -1314,10 +1400,55 @@ void TelegramPuzzle::run(int flagNum) {
 		}
 		return true;
 	};
+	// for the control file's state report: the view's scroll, and for each
+	// scrap its table position and a table point where it lies on top
+	Common::StringArray scrapInfo;
+	auto report = [&](bool full) {
+		if (full) {
+			scrapInfo.clear();
+			for (uint j = 0; j < order.size(); j++) {
+				const int s = order[j];
+				const PalImage &img = scrap[s];
+				auto onTop = [&](int x, int y) {
+					if ((int)*(const byte *)img.surf.getBasePtr(x, y) == img.keyColor)
+						return false;
+					const Common::Point p(pos[s].x + x, pos[s].y + y);
+					if (p.x < 0 || p.y < 0 || p.x >= 800 || p.y >= 600)
+						return false;
+					for (uint k = j + 1; k < order.size(); k++)
+						if (opaqueAt(scrap[order[k]], pos[order[k]], p))
+							return false;
+					return true;
+				};
+				long sx = 0, sy = 0, n = 0;
+				for (int y = 0; y < img.surf.h; y++)
+					for (int x = 0; x < img.surf.w; x++)
+						if (onTop(x, y))
+							sx += x, sy += y, n++;
+				int bx = -1, by = -1;
+				if (n) {
+					sx /= n;
+					sy /= n;
+					long bd = 1L << 30;
+					for (int y = 0; y < img.surf.h; y++)
+						for (int x = 0; x < img.surf.w; x++)
+							if ((x - sx) * (x - sx) + (y - sy) * (y - sy) < bd && onTop(x, y))
+								bd = (x - sx) * (x - sx) + (y - sy) * (y - sy), bx = x, by = y;
+				}
+				scrapInfo.push_back(Common::String::format("telegram scrap %d at %d,%d grab %d,%d n %ld", s,
+					pos[s].x, pos[s].y, pos[s].x + bx, pos[s].y + by, n));
+			}
+		}
+		_vm->_ctlPuzzleInfo.clear();
+		_vm->_ctlPuzzleInfo.push_back(Common::String::format("telegram scroll %d,%d held %d solved %d", scrollX, scrollY, held, solved() ? 1 : 0));
+		for (uint i = 0; i < scrapInfo.size(); i++)
+			_vm->_ctlPuzzleInfo.push_back(scrapInfo[i]);
+	};
 	bool won = false;
 	Common::String typed;
 	PuzzleInput in;
 	render();
+	report(true);
 	while (input(in)) {
 		const Common::Point m = in.mouse;
 		if (in.key == 27 || in.rdown)
@@ -1331,7 +1462,7 @@ void TelegramPuzzle::run(int flagNum) {
 				break;
 			}
 		}
-		bool dirty = false;
+		bool dirty = false, dropped = false;
 		// scrolling strips along the edges of the view
 		if (m.x >= 0 && m.x < viewW && m.y >= 0 && m.y < viewH) {
 			const int ox = scrollX, oy = scrollY;
@@ -1362,7 +1493,7 @@ void TelegramPuzzle::run(int flagNum) {
 				held = -1;
 				won = solved();
 				debugC(1, kDebugScript, "Telegram: %s", won ? "assembled" : "not yet");
-				dirty = true;
+				dirty = dropped = true;
 			}
 		} else {
 			int hit = -1;
@@ -1381,8 +1512,10 @@ void TelegramPuzzle::run(int flagNum) {
 				}
 			}
 		}
-		if (dirty)
+		if (dirty) {
 			render();
+			report(dropped);
+		}
 	}
 	for (int i = 0; i < 22; i++) {
 		_vm->_vars[Common::String::format("@p68.p%d", i)] = pos[i].y * 1000 + pos[i].x;
@@ -2112,6 +2245,13 @@ void PipesPuzzle::run(int flagNum) {
 		return CLIP<int>((int)(value[g] / 20.0f + 0.5f) + 1, 1, gauge[g].size());
 	};
 	auto render = [&]() {
+		_vm->_ctlPuzzleInfo.clear();
+		for (int i = 0; i < 4; i++) {
+			const Common::Point c(kWheel[i][1] + ox + wheel[i][0].surf.w / 2, kWheel[i][0] + oy + wheel[i][0].surf.h / 2);
+			const Common::Point p = opaquePoint(wheel[i][wframe[i]], Common::Point(kWheel[i][1] + ox, kWheel[i][0] + oy));
+			_vm->_ctlPuzzleInfo.push_back(Common::String::format("pipes wheel %d hub %d,%d grip %d,%d gauge %d needle %d of %d",
+				i, c.x, c.y, p.x, p.y, (int)value[i], needle(i), answer));
+		}
 		clearView();
 		drawScreen(bg, ox, oy);
 		drawScreen(ans, 246 + ox, 355 + oy);
@@ -4542,7 +4682,39 @@ private:
 	void setSpot(int k, int y, int x, const PalImage &m) { _hy[k] = y; _hx[k] = x; _mask[k] = &m; }
 	int hitTest(const Common::Point &p) const;
 	bool lidView();
+	void report(bool holding, int part);
 };
+
+void CratePuzzle::report(bool holding, int part) {
+	// for the control file's state report: each live spot and a screen point
+	// where hitTest() picks it, plus the parts' state
+	_vm->_ctlPuzzleInfo.clear();
+	Common::String st = Common::String::format("crate holding %d part %d state", holding ? 1 : 0, part);
+	for (int k = 0; k < 20; k++)
+		st += Common::String::format(" %d", _s[k]);
+	_vm->_ctlPuzzleInfo.push_back(st);
+	for (int k = 0; k < 20; k++) {
+		if (!_en[k] || !_mask[k])
+			continue;
+		const PalImage &m = *_mask[k];
+		long sx = 0, sy = 0, n = 0;
+		for (int y = 0; y < m.surf.h; y++)
+			for (int x = 0; x < m.surf.w; x++)
+				if (hitTest(Common::Point(_hx[k] + x, _hy[k] + y)) == k)
+					sx += x, sy += y, n++;
+		if (!n)
+			continue;
+		sx /= n;
+		sy /= n;
+		int bx = -1, by = -1;
+		long bd = 1L << 30;
+		for (int y = 0; y < m.surf.h; y++)
+			for (int x = 0; x < m.surf.w; x++)
+				if ((x - sx) * (x - sx) + (y - sy) * (y - sy) < bd && hitTest(Common::Point(_hx[k] + x, _hy[k] + y)) == k)
+					bd = (x - sx) * (x - sx) + (y - sy) * (y - sy), bx = x, by = y;
+		_vm->_ctlPuzzleInfo.push_back(Common::String::format("crate spot %d at %d,%d n %ld", k, _hx[k] + bx, _hy[k] + by, n));
+	}
+}
 
 bool CratePuzzle::loadFaces() {
 	int w = 0, h = 0;
@@ -4717,6 +4889,7 @@ void CratePuzzle::run(int flagNum) {
 	};
 
 	render();
+	report(holding, part);
 	while (input(in)) {
 		if (in.key == 27 || in.rdown)
 			break;
@@ -5292,6 +5465,7 @@ void CratePuzzle::run(int flagNum) {
 		_en[5] = s[9] == -1 && s[15] == 2 && s[6] == 1;
 		_en[4] = s[1] == 0xe && s[2] != 0xb && s[3] == 0x11 && s[6] == 0 && s[13] == -1;
 		render();
+		report(holding, part);
 		if (s[5] == 0 && s[6] == 0 && s[3] == 0x12 && s[11] == 2) {
 			won = true;
 			break;
@@ -6152,6 +6326,7 @@ private:
 	int pick(const Common::Point &m, int exclude);
 	bool solved() const;
 	void cheat();
+	void report(int held);
 };
 
 static void rotCols(double m[9], int a, int b, int units) {
@@ -6531,6 +6706,48 @@ int RunePuzzle::pick(const Common::Point &m, int exclude) {
 	return _ids[m.y * kViewW + m.x];
 }
 
+void RunePuzzle::report(int held) {
+	// for the control file's state report: where each piece and each gem
+	// panel shows on screen, as pick() sees it while a piece is carried
+	rasterize(false, held);
+	int n[125], sx[125], sy[125], bx[125], by[125], bd[125];
+	memset(n, 0, sizeof(n));
+	memset(sx, 0, sizeof(sx));
+	memset(sy, 0, sizeof(sy));
+	for (int y = 0; y < kViewH; y++)
+		for (int x = 0; x < kViewW; x++) {
+			const int id = _ids[y * kViewW + x];
+			if (id >= 0 && id < 125) {
+				n[id]++;
+				sx[id] += x;
+				sy[id] += y;
+			}
+		}
+	for (int id = 0; id < 125; id++) {
+		bd[id] = 1 << 30;
+		bx[id] = by[id] = -1;
+		if (n[id])
+			sx[id] /= n[id], sy[id] /= n[id];
+	}
+	for (int y = 0; y < kViewH; y++)
+		for (int x = 0; x < kViewW; x++) {
+			const int id = _ids[y * kViewW + x];
+			if (id >= 0 && id < 125) {
+				const int d = (x - sx[id]) * (x - sx[id]) + (y - sy[id]) * (y - sy[id]);
+				if (d < bd[id])
+					bd[id] = d, bx[id] = x, by[id] = y;
+			}
+		}
+	_vm->_ctlPuzzleInfo.clear();
+	_vm->_ctlPuzzleInfo.push_back(Common::String::format("rune spin %d tilt %d held %d solved %d", _st.spin, _st.tilt, held, solved() ? 1 : 0));
+	for (int k = 0; k < kPieces; k++)
+		_vm->_ctlPuzzleInfo.push_back(Common::String::format("rune piece %d slot %d panel %d at %d,%d n %d", k,
+			_st.panel[k] >= 0 ? _st.slot[k] : -1, _st.panel[k], bx[k], by[k], n[k]));
+	for (int p = 0; p < kGemPanels; p++)
+		_vm->_ctlPuzzleInfo.push_back(Common::String::format("rune panel %d slot %d used %d at %d,%d n %d", p,
+			_gemSlot[p], _gemSlot[p] < 25 ? _used[_gemSlot[p]] : 0, bx[100 + p], by[100 + p], n[100 + p]));
+}
+
 bool RunePuzzle::solved() const {
 	// 0x437d55
 	for (int s = 0; s < 24; s++)
@@ -6705,6 +6922,7 @@ void RunePuzzle::run(int flagNum) {
 	Common::Point last, start;
 	Common::String typed;
 	render();
+	report(held);
 	while (input(in)) {
 		bool redraw = false;
 		if (in.key == 27 || in.rdown)
@@ -6844,8 +7062,10 @@ void RunePuzzle::run(int flagNum) {
 			_st.spin += 1440;
 		if (_st.spin > 720)
 			_st.spin -= 1440;
-		if (redraw)
+		if (redraw) {
 			render();
+			report(held);
+		}
 		if (held < 0 && !dragMode) {
 			const int hit = onView ? pick(m, -1) : -1;
 			_vm->setCursor(hit >= 0 && hit < 24 ? 9 : 0);

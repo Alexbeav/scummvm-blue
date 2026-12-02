@@ -130,6 +130,7 @@ void BlackDahliaEngine::notebook() {
 
 		bool done = false;
 		Common::Event ev;
+		pollCtl();
 		while (g_system->getEventManager()->pollEvent(ev)) {
 			switch (ev.type) {
 			case Common::EVENT_MOUSEMOVE:

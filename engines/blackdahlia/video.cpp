@@ -790,12 +790,29 @@ ExecResult BlackDahliaEngine::shootingGallery(int n) {
 		updateScreen();
 		_ctlHit = Common::Point(-1, -1);
 		if (!_ctlPath.empty() && maskFrame && !won) {
-			for (int my = 0; my < maskFrame->h && _ctlHit.x < 0; my += 2)
-				for (int mx = 0; mx < maskFrame->w; mx += 2)
+			// for the state report: the target pixel nearest the middle of
+			// the target, as a player would aim
+			int sx = 0, sy = 0, n = 0;
+			for (int my = 0; my < maskFrame->h; my++)
+				for (int mx = 0; mx < maskFrame->w; mx++)
 					if (*(const byte *)maskFrame->getBasePtr(mx, my) == 32) {
-						_ctlHit = Common::Point(x + mx * 2 + 1, y + my * 2 + 1);
-						break;
+						sx += mx;
+						sy += my;
+						n++;
 					}
+			if (n) {
+				const int cx = sx / n, cy = sy / n;
+				int best = -1;
+				for (int my = 0; my < maskFrame->h; my++)
+					for (int mx = 0; mx < maskFrame->w; mx++)
+						if (*(const byte *)maskFrame->getBasePtr(mx, my) == 32) {
+							const int d = (mx - cx) * (mx - cx) + (my - cy) * (my - cy);
+							if (best < 0 || d < best) {
+								best = d;
+								_ctlHit = Common::Point(x + mx * 2 + 1, y + my * 2 + 1);
+							}
+						}
+			}
 		}
 		_ctlIdle = true;
 		pollEvents();

@@ -94,6 +94,8 @@ protected:
 	}
 	/** True if pixel (x, y) of img placed at pos is opaque. */
 	static bool opaqueAt(const PalImage &img, const Common::Point &pos, const Common::Point &p);
+	/** The opaque pixel of img placed at pos nearest its middle (for the state report). */
+	static Common::Point opaquePoint(const PalImage &img, const Common::Point &pos);
 	/** Full-screen close-up until a click or key; false if the game must stop. */
 	bool closeup(const PalImage &img);
 	void wait(uint32 ms);

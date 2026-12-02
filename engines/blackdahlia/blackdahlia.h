@@ -22,6 +22,7 @@
 #ifndef BLACKDAHLIA_BLACKDAHLIA_H
 #define BLACKDAHLIA_BLACKDAHLIA_H
 
+#include "common/events.h"
 #include "common/array.h"
 #include "common/fs.h"
 #include "common/hashmap.h"
@@ -486,6 +487,14 @@ public:
 	int64 _ctlOff = 0;
 	uint32 _ctlNext = 0;
 	bool _ctlIdle = false;
+	bool _ctlText = false;	// a text entry waits for typing
+	bool _ctlPlayer = false;	// bd_ctl_player: only player input and state reads
+	bool _ctlBusy = false;
+	Common::StringArray _ctlPuzzleInfo;	// a puzzle's pieces, for the state report
+	Common::EventSource *_ctlSource = nullptr;
+	void pollCtlFile();
+	void ctlPlayerCommand(const Common::String &line);
+	void ctlState();
 	int _lastKeyFlags = 0;
 	int _lastKeyCode = 0;
 	bool _ctlPuzzle = false;
@@ -494,6 +503,7 @@ public:
 	Common::Point _ctlHit = Common::Point(-1, -1);
 	struct CtlButton { Common::String name; Common::Rect rect; bool live; };
 	Common::Array<CtlButton> _ctlMap;	// world map buttons while the map is up
+	Common::Array<CtlButton> _ctlButtons;	// clickable UI entries on screen now
 	void pollCtl();
 	void ctlCommand(const Common::String &line);
 	int _invSelect;

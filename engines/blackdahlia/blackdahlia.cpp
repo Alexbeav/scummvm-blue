@@ -25,6 +25,7 @@
 #include "common/debug-channels.h"
 #include "common/events.h"
 #include "common/file.h"
+#include "common/hashmap.h"
 #include "common/fs.h"
 #include "common/savefile.h"
 #include "common/system.h"
@@ -33,6 +34,7 @@
 #include "graphics/cursorman.h"
 #include "graphics/font.h"
 #include "graphics/fontman.h"
+#include "image/png.h"
 #include "video/smk_decoder.h"
 
 #include "blackdahlia/blackdahlia.h"
@@ -54,7 +56,24 @@ BlackDahliaEngine::BlackDahliaEngine(OSystem *syst, const ADGameDescription *gam
 	  _invScroll(0), _gameScript(nullptr), _music(nullptr), _lightFrame(0), _lightTime(0) {
 }
 
+// In player mode the ctl file is read whenever anything pumps events, so
+// the scripted player also reaches ScummVM's own dialogs (save, load).
+class CtlEventSource : public Common::EventSource {
+public:
+	CtlEventSource(BlackDahliaEngine *vm) : _vm(vm) {}
+	bool pollEvent(Common::Event &event) override {
+		_vm->pollCtl();
+		return false;
+	}
+private:
+	BlackDahliaEngine *_vm;
+};
+
 BlackDahliaEngine::~BlackDahliaEngine() {
+	if (_ctlSource) {
+		g_system->getEventManager()->getEventDispatcher()->unregisterSource(_ctlSource);
+		delete _ctlSource;
+	}
 	clearCustomCursor();
 	clearLightMap();
 	stopMusic();
@@ -247,6 +266,14 @@ Common::String BlackDahliaEngine::gameText(int idx) const {
 //   pan <x> <y>      turn the panorama
 //   flag <n> <v>     set a game flag
 void BlackDahliaEngine::pollCtl() {
+	if (_ctlBusy)
+		return;
+	_ctlBusy = true;
+	pollCtlFile();
+	_ctlBusy = false;
+}
+
+void BlackDahliaEngine::pollCtlFile() {
 	if (_ctlClickAt.x >= 0 && _ctlIdle) {
 		Common::Event ev;
 		ev.mouse = _ctlClickAt;
@@ -272,6 +299,18 @@ void BlackDahliaEngine::pollCtl() {
 		Common::String line = s->readLine();
 		if (s->err())
 			break;
+		if (_ctlPlayer) {
+			// player input is taken whenever it comes, as from a real mouse
+			// and keyboard; one event per poll so the game sees each one
+			_ctlOff = s->pos();
+			line.trim();
+			if (line.empty())
+				continue;
+			ctlPlayerCommand(line);
+			if (!line.hasPrefix("state") && !line.hasPrefix("shot"))
+				break;
+			continue;
+		}
 		// stop at the first command that needs the scene to be waiting
 		if (!_ctlIdle && !line.hasPrefix("state") && !line.empty())
 			break;
@@ -285,36 +324,163 @@ void BlackDahliaEngine::pollCtl() {
 	delete s;
 }
 
+void BlackDahliaEngine::ctlState() {
+	debug("ctl: state %s scene '%s' (%s) type %d%s", _scriptFile.c_str(), _scene.name.c_str(), _scene.file.c_str(),
+	      _scene.type, _ctlPuzzle ? " puzzle" : _ctlText ? " text" : !_ctlIdle ? " busy" : _activeResume ? " timed" : " idle");
+	Common::Array<int> items = heldItems();
+	Common::String il;
+	for (uint i = 0; i < items.size(); i++)
+		il += Common::String::format("%s%d=%s", i ? "|" : "", items[i], gameText(199 + items[i]).c_str());
+	debug("ctl: items %s", il.c_str());
+	for (uint i = 0; i < _ctlMenu.size(); i++)
+		debug("ctl:   %d 'menu%d:%s' on rect 0,0-0,0 cursor 0", i, i + 1, _ctlMenu[i].c_str());
+	for (uint i = 0; i < _ctlMap.size(); i++)
+		debug("ctl:   %d 'map:%s' %s rect %d,%d-%d,%d cursor 0", i, _ctlMap[i].name.c_str(), _ctlMap[i].live ? "on" : "off",
+		      _ctlMap[i].rect.left, _ctlMap[i].rect.top, _ctlMap[i].rect.right, _ctlMap[i].rect.bottom);
+	for (uint i = 0; i < _scene.elems.size(); i++) {
+		const Element &el = _scene.elems[i];
+		if (el.op == 9)
+			debug("ctl:   %d '%s' %s rect %d,%d-%d,%d cursor %d", i, el.name.c_str(), el.enabled ? "on" : "off",
+			      el.rect.left, el.rect.top, el.rect.right, el.rect.bottom, el.cursor);
+	}
+	if (groupPassesToPlace()) {
+		for (uint i = 0; i < _placeScene.elems.size(); i++) {
+			const Element &el = _placeScene.elems[i];
+			if (el.op == 9)
+				debug("ctl:   %d '%s' %s rect %d,%d-%d,%d cursor %d", 100 + i, el.name.c_str(), el.enabled ? "on" : "off",
+				      el.rect.left, el.rect.top, el.rect.right, el.rect.bottom, el.cursor);
+		}
+	}
+	for (uint i = 0; i < _ctlButtons.size(); i++)
+		debug("ctl: button '%s' %s rect %d,%d-%d,%d", _ctlButtons[i].name.c_str(), _ctlButtons[i].live ? "on" : "off",
+		      _ctlButtons[i].rect.left, _ctlButtons[i].rect.top, _ctlButtons[i].rect.right, _ctlButtons[i].rect.bottom);
+	if (_inInventory) {
+		Common::Array<int> inv = heldItems();
+		for (uint i = 0; i < inv.size() && 24 + (int)i * 16 <= 370; i++)
+			debug("ctl: button 'inv:%s%s' on rect 506,%d-630,%d", gameText(199 + inv[i]).c_str(), inv[i] == _invCurrent ? " (current)" : "",
+			      24 + i * 16, 24 + (i + 1) * 16);
+		debug("ctl: button 'inv-use' on rect 512,398-630,432");
+		debug("ctl: button 'inv-exit' on rect 512,433-630,470");
+	}
+	if (_ctlPuzzle)
+		for (uint i = 0; i < _ctlPuzzleInfo.size(); i++)
+			debug("ctl: puzzle %s", _ctlPuzzleInfo[i].c_str());
+	if (_ctlHit.x >= 0)
+		debug("ctl: target %d,%d", _ctlHit.x, _ctlHit.y);	// the shooting target in view
+	debug("ctl: pan %d %d mouse %d,%d buttons %d", (int)_view.panX, (int)_view.panY, _mouse.x, _mouse.y,
+	      g_system->getEventManager()->getButtonState());
+	debug("ctl: panw %d still %d overlay %d", _view.hasPano ? (int)_pano.surf.w : 0, _hasStill ? 1 : 0, g_system->isOverlayVisible() ? 1 : 0);
+	// a point in the view with no hotspot under it, nearest the middle:
+	// pressing there looks around
+	if (!_ctlPuzzle) {
+		Common::Point best(-1, -1);
+		int bd = INT_MAX;
+		for (int y = kViewY + 10; y < kViewY + kViewHeight - 10; y += 5)
+			for (int x = kViewX + 10; x < kViewX + kViewWidth - 10; x += 5) {
+				if (elementAt(Common::Point(x, y)) >= 0 || (groupPassesToPlace() && elementAtIn(_placeScene, Common::Point(x, y)) >= 0))
+					continue;
+				int d = (x - 320) * (x - 320) + (y - 240) * (y - 240);
+				if (d < bd) {
+					bd = d;
+					best = Common::Point(x, y);
+				}
+			}
+		debug("ctl: free %d,%d", best.x, best.y);
+	}
+	// where the pointer would hit each live hotspot now, without turning
+	if (!_ctlPuzzle) {
+		Common::HashMap<int, Common::Array<Common::Point> > pts;
+		for (int y = 0; y < kScreenHeight; y += 4)
+			for (int x = 0; x < kScreenWidth; x += 4) {
+				int e = elementAt(Common::Point(x, y));
+				if (e < 0 && groupPassesToPlace())
+					e = elementAtIn(_placeScene, Common::Point(x, y)) >= 0 ? 100 + elementAtIn(_placeScene, Common::Point(x, y)) : -1;
+				if (e >= 0)
+					pts[e].push_back(Common::Point(x, y));
+			}
+		for (auto &it : pts) {
+			const Common::Array<Common::Point> &a = it._value;
+			int sx = 0, sy = 0;
+			for (uint i = 0; i < a.size(); i++) {
+				sx += a[i].x;
+				sy += a[i].y;
+			}
+			Common::Point c(sx / a.size(), sy / a.size()), best = a[0];
+			int bd = INT_MAX;
+			for (uint i = 0; i < a.size(); i++) {
+				int d = (a[i].x - c.x) * (a[i].x - c.x) + (a[i].y - c.y) * (a[i].y - c.y);
+				if (d < bd) {
+					bd = d;
+					best = a[i];
+				}
+			}
+			debug("ctl:   seen %d at %d,%d (%u points)", it._key, best.x, best.y, a.size());
+		}
+	}
+	debug("ctl: end");
+}
+
+// bd_ctl_player=true: the scripted player may only do what a player can do:
+// move the mouse, press and release its buttons and keys; and it may read
+// the state and take a screenshot. Everything else is refused.
+//   move <x> <y> | down | up | rdown | rup | keydown <keycode> [ascii] |
+//   keyup <keycode> [ascii] | state | shot <file>
+void BlackDahliaEngine::ctlPlayerCommand(const Common::String &line) {
+	Common::StringTokenizer tok(line, " ");
+	Common::String cmd = tok.nextToken();
+	Common::Event ev;
+	// the pointer as the event manager has it (the engine's copy is stale
+	// while a ScummVM dialog runs)
+	ev.mouse = g_system->getEventManager()->getMousePos();
+	debug("ctl: > %s", line.c_str());
+	if (cmd == "state") {
+		ctlState();
+	} else if (cmd == "shot") {
+		Common::String f = tok.nextToken();
+		Common::DumpFile out;
+		bool ok = false;
+		if (g_system->isOverlayVisible()) {
+			Graphics::Surface ov;
+			ov.create(g_system->getOverlayWidth(), g_system->getOverlayHeight(), g_system->getOverlayFormat());
+			g_system->grabOverlay(ov);
+			ok = out.open(Common::Path(f, '/')) && Image::writePNG(out, ov);
+			ov.free();
+		} else {
+			Graphics::Surface *surf = g_system->lockScreen();
+			ok = surf && out.open(Common::Path(f, '/')) && Image::writePNG(out, *surf);
+			if (surf)
+				g_system->unlockScreen();
+		}
+		debug("ctl: shot %s %s", f.c_str(), ok ? "ok" : "failed");
+	} else if (cmd == "move") {
+		ev.mouse.x = atoi(tok.nextToken().c_str());
+		ev.mouse.y = atoi(tok.nextToken().c_str());
+		g_system->warpMouse(ev.mouse.x, ev.mouse.y);
+		ev.type = Common::EVENT_MOUSEMOVE;
+		g_system->getEventManager()->pushEvent(ev);
+	} else if (cmd == "down" || cmd == "up" || cmd == "rdown" || cmd == "rup") {
+		ev.type = cmd == "down" ? Common::EVENT_LBUTTONDOWN : cmd == "up" ? Common::EVENT_LBUTTONUP :
+		          cmd == "rdown" ? Common::EVENT_RBUTTONDOWN : Common::EVENT_RBUTTONUP;
+		g_system->getEventManager()->pushEvent(ev);
+	} else if (cmd == "keydown" || cmd == "keyup") {
+		ev.type = cmd == "keydown" ? Common::EVENT_KEYDOWN : Common::EVENT_KEYUP;
+		ev.kbd.keycode = (Common::KeyCode)atoi(tok.nextToken().c_str());
+		Common::String a = tok.nextToken();
+		ev.kbd.ascii = a.empty() ? 0 : atoi(a.c_str());
+		Common::String fl = tok.nextToken();
+		ev.kbd.flags = fl.empty() ? 0 : atoi(fl.c_str());	// Common::KBD_CTRL 1, KBD_ALT 2, KBD_SHIFT 4
+		ev.kbdRepeat = false;
+		g_system->getEventManager()->pushEvent(ev);
+	} else {
+		debug("ctl: refused '%s' (player mode)", line.c_str());
+	}
+}
+
 void BlackDahliaEngine::ctlCommand(const Common::String &line) {
 	Common::StringTokenizer tok(line, " ");
 	Common::String cmd = tok.nextToken();
 	if (cmd == "state") {
-		debug("ctl: state %s scene '%s' (%s) type %d%s", _scriptFile.c_str(), _scene.name.c_str(), _scene.file.c_str(),
-		      _scene.type, _ctlPuzzle ? " puzzle" : !_ctlIdle ? " busy" : _activeResume ? " timed" : " idle");
-		Common::Array<int> items = heldItems();
-		Common::String il;
-		for (uint i = 0; i < items.size(); i++)
-			il += Common::String::format("%s%d=%s", i ? "|" : "", items[i], gameText(199 + items[i]).c_str());
-		debug("ctl: items %s", il.c_str());
-		for (uint i = 0; i < _ctlMenu.size(); i++)
-			debug("ctl:   %d 'menu%d:%s' on rect 0,0-0,0 cursor 0", i, i + 1, _ctlMenu[i].c_str());
-		for (uint i = 0; i < _ctlMap.size(); i++)
-			debug("ctl:   %d 'map:%s' %s rect %d,%d-%d,%d cursor 0", i, _ctlMap[i].name.c_str(), _ctlMap[i].live ? "on" : "off",
-			      _ctlMap[i].rect.left, _ctlMap[i].rect.top, _ctlMap[i].rect.right, _ctlMap[i].rect.bottom);
-		for (uint i = 0; i < _scene.elems.size(); i++) {
-			const Element &el = _scene.elems[i];
-			if (el.op == 9)
-				debug("ctl:   %d '%s' %s rect %d,%d-%d,%d cursor %d", i, el.name.c_str(), el.enabled ? "on" : "off",
-				      el.rect.left, el.rect.top, el.rect.right, el.rect.bottom, el.cursor);
-		}
-		if (groupPassesToPlace()) {
-			for (uint i = 0; i < _placeScene.elems.size(); i++) {
-				const Element &el = _placeScene.elems[i];
-				if (el.op == 9)
-					debug("ctl:   %d '%s' %s rect %d,%d-%d,%d cursor %d", 100 + i, el.name.c_str(), el.enabled ? "on" : "off",
-					      el.rect.left, el.rect.top, el.rect.right, el.rect.bottom, el.cursor);
-			}
-		}
+		ctlState();
 	} else if (cmd == "pan") {
 		_view.panX = atoi(tok.nextToken().c_str());
 		_view.panY = atoi(tok.nextToken().c_str());
@@ -465,7 +631,7 @@ bool BlackDahliaEngine::pollEvents() {
 				_showHotspots = !_showHotspots;
 				_keyPressed = any = false;
 			}
-			if (ev.kbd.keycode == Common::KEYCODE_d && (ev.kbd.flags & Common::KBD_CTRL)) {
+			if (ev.kbd.keycode == Common::KEYCODE_d && (ev.kbd.flags & Common::KBD_CTRL) && !_ctlPlayer) {
 				_console->attach();
 				_keyPressed = any = false;
 			}
@@ -735,7 +901,20 @@ ExecResult BlackDahliaEngine::toolbar() {
 				blitPal(_screen, hl[idx], x + (tb.surf.w - hl[idx].surf.w) / 2, y + 18 + idx * 18);
 		}
 		updateScreen();
-		if (pollEvents()) {
+		static const char *const tbNames[8] = { "options", "inventory", "worldmap", "notebook", "help", "restore", "save", "exit" };
+		_ctlButtons.clear();
+		for (int i = 0; i < 8; i++) {
+			CtlButton b;
+			b.name = Common::String("tb:") + tbNames[i];
+			b.rect = Common::Rect(x, y + 18 + i * 18, x + tb.surf.w, y + 36 + i * 18);
+			b.live = (_toolbarMask & (1 << i)) && !(i == 2 && _mapNum == 0);
+			_ctlButtons.push_back(b);
+		}
+		_ctlIdle = true;
+		bool tbEv = pollEvents();
+		_ctlIdle = false;
+		_ctlButtons.clear();
+		if (tbEv) {
 			if (_restoring)
 				return kExecLoad;
 			if (_clicked) {
@@ -877,7 +1056,20 @@ int BlackDahliaEngine::titleMenu() {
 			}
 		}
 		updateScreen();
-		if (pollEvents()) {
+		_ctlButtons.clear();
+		for (int i = 0; i < 6; i++) {
+			int x = pos[i][1] + 20, y = pos[i][0] + 15;
+			CtlButton b;
+			b.name = Common::String::format("title%d", i);
+			b.rect = Common::Rect(x, y, x + hl[i].surf.w, y + hl[i].surf.h);
+			b.live = hl[i].surf.w > 0;
+			_ctlButtons.push_back(b);
+		}
+		_ctlIdle = true;
+		bool ev = pollEvents();
+		_ctlIdle = false;
+		_ctlButtons.clear();
+		if (ev) {
 			if (_restoring) {
 				result = 2;
 				break;
@@ -942,7 +1134,13 @@ Common::Error BlackDahliaEngine::run() {
 	// "bd_goto=<script> [scene]" jumps straight to a scene.
 	if (ConfMan.hasKey("bd_ctl"))
 		_ctlPath = Common::Path(ConfMan.get("bd_ctl"), '/');
-	if (ConfMan.hasKey("bd_goto")) {
+	_ctlPlayer = ConfMan.hasKey("bd_ctl_player") && ConfMan.getBool("bd_ctl_player");
+	if (_ctlPlayer) {
+		debug("ctl: player mode: jumps, flags and puzzle shortcuts are off");
+		_ctlSource = new CtlEventSource(this);
+		g_system->getEventManager()->getEventDispatcher()->registerSource(_ctlSource, false);
+	}
+	if (ConfMan.hasKey("bd_goto") && !_ctlPlayer) {
 		char script[64] = "", scene[64] = "";
 		if (sscanf(ConfMan.get("bd_goto").c_str(), "%63s %63s", script, scene) >= 1) {
 			_pendingScript = script;
@@ -962,7 +1160,7 @@ Common::Error BlackDahliaEngine::run() {
 				_flags[atoi(f.c_str())] = 1;
 		}
 	}
-	if (ConfMan.hasKey("bd_puzzle")) {
+	if (ConfMan.hasKey("bd_puzzle") && !_ctlPlayer) {
 		int n = -1, a = 0, b = 0;
 		if (sscanf(ConfMan.get("bd_puzzle").c_str(), "%d %d %d", &n, &a, &b) >= 1) {
 			_pendingPuzzle = n;
@@ -1052,7 +1250,7 @@ Common::Error BlackDahliaEngine::run() {
 	}
 
 	// Testing aid: "bd_movie=<file>[,<file>...]" plays movies in turn and quits.
-	if (ConfMan.hasKey("bd_movie")) {
+	if (ConfMan.hasKey("bd_movie") && !_ctlPlayer) {
 		Common::StringTokenizer tok(ConfMan.get("bd_movie"), ",");
 		while (!tok.empty())
 			playMovie(tok.nextToken(), Common::String(), -1, -1, false);
