@@ -1404,6 +1404,8 @@ void TelegramPuzzle::run(int flagNum) {
 	// scrap its table position and a table point where it lies on top
 	Common::StringArray scrapInfo;
 	auto report = [&](bool full) {
+		if (_vm->_ctlPath.empty())
+			return;	// scans every scrap: only with a control file
 		if (full) {
 			scrapInfo.clear();
 			for (uint j = 0; j < order.size(); j++) {
@@ -1514,7 +1516,7 @@ void TelegramPuzzle::run(int flagNum) {
 		}
 		if (dirty) {
 			render();
-			report(dropped);
+			report(dropped || held >= 0);	// a carried scrap moves too
 		}
 	}
 	for (int i = 0; i < 22; i++) {
@@ -4688,6 +4690,8 @@ private:
 void CratePuzzle::report(bool holding, int part) {
 	// for the control file's state report: each live spot and a screen point
 	// where hitTest() picks it, plus the parts' state
+	if (_vm->_ctlPath.empty())
+		return;	// a full hit-test scan: only with a control file
 	_vm->_ctlPuzzleInfo.clear();
 	Common::String st = Common::String::format("crate holding %d part %d state", holding ? 1 : 0, part);
 	for (int k = 0; k < 20; k++)
@@ -6709,6 +6713,8 @@ int RunePuzzle::pick(const Common::Point &m, int exclude) {
 void RunePuzzle::report(int held) {
 	// for the control file's state report: where each piece and each gem
 	// panel shows on screen, as pick() sees it while a piece is carried
+	if (_vm->_ctlPath.empty())
+		return;	// renders the scene again: only with a control file
 	rasterize(false, held);
 	int n[125], sx[125], sy[125], bx[125], by[125], bd[125];
 	memset(n, 0, sizeof(n));
