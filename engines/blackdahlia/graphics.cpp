@@ -993,10 +993,19 @@ int BlackDahliaEngine::showMenu(const Common::StringArray &choices, const Common
 		}
 		updateScreen();
 		_ctlMenu = choices;
+		_ctlButtons.clear();
+		for (uint i = 0; i < items.size(); i++) {
+			CtlButton b;
+			b.name = Common::String::format("menu%u:%s", i, items[i].c_str());
+			b.rect = Common::Rect(area.left + 4, top + i * lh, area.right - 4, top + (i + 1) * lh);
+			b.live = true;
+			_ctlButtons.push_back(b);
+		}
 		_ctlIdle = true;
 		bool menuEv = pollEvents();
 		_ctlIdle = false;
 		_ctlMenu.clear();
+		_ctlButtons.clear();
 		if (menuEv) {
 			if (_clicked && hover >= 0)
 				return (allowCancel && hover == (int)choices.size()) ? -1 : hover;
@@ -1021,6 +1030,9 @@ Common::String BlackDahliaEngine::textEntry(const Common::String &prompt) {
 		_font->drawString(&_screen, text + "_", area.left, area.top + 32, area.width(), _format.RGBToColor(255, 230, 140), Graphics::kTextAlignCenter);
 		updateScreen();
 		Common::Event ev;
+		_ctlText = true;
+		pollCtl();
+		_ctlText = false;
 		while (g_system->getEventManager()->pollEvent(ev)) {
 			if (ev.type == Common::EVENT_MOUSEMOVE)
 				_mouse = ev.mouse;
@@ -1157,6 +1169,7 @@ void BlackDahliaEngine::showTextWindow(const Common::String &title, const Common
 		updateScreen();
 		Common::Event ev;
 		bool done = false;
+		pollCtl();
 		while (g_system->getEventManager()->pollEvent(ev)) {
 			switch (ev.type) {
 			case Common::EVENT_MOUSEMOVE:
