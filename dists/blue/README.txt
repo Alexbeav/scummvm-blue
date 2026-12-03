@@ -8,6 +8,8 @@ Added in this fork
   Black Dahlia (Take 2, 1998)    new "blackdahlia" engine, plays to the ending
   Discworld Noir (1999)          Tinsel engine work, plays to the ending
                                  (English Windows 3-CD version)
+  The X-Files Game (1998)        new "xfiles" engine, plays to the ending
+                                 (English DVD edition)
 
 No game data is included. You need your own copy of each game.
 
@@ -42,7 +44,13 @@ Setting up the games
     around, right click or Esc for the game menu, F1 for help, Tab shows the
     hotspots, Esc or Space skips a movie.
 
-Both games are new work and are marked unstable. Please report bugs at
+  The X-Files Game
+    Copy the English folder from the DVD into a game folder and add that
+    game folder (the engine finds XFiles.hdb and XFiles.gam in
+    English\MININST). Only the English DVD edition is recognised.
+    Controls: left click to act, Esc for the game menu.
+
+All three games are new work and are marked unstable. Please report bugs at
 https://github.com/Alexbeav/scummvm-blue/issues with a save from just before
 the problem and a screenshot.
 
