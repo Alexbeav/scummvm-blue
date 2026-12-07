@@ -126,6 +126,13 @@ void Room::objectPosition(byte index, int32 &x, int32 &y) const {
 	y = position[2];
 }
 
+int Room::labelPosition(uint index, int32 &x, int32 &y, int32 &h) const {
+	x = y = h = 0;
+	if (index >= _objects.size())
+		return 0;
+	return _renderer.pickPosition(_objects[index], x, y, h);
+}
+
 uint16 Room::labelAt(int x, int y) {
 	_world.updateCamera();
 	const uint32 object = _renderer.pick(x, y);

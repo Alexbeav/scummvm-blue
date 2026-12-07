@@ -250,14 +250,7 @@ void UAKMGame::readRecord(uint32 &index, const Common::Array<byte> &data, bool i
 	reader.byteList(record.itemIds);
 
 	RecordReader table(data, kPositionTable + index * 4);
-	RecordReader positions(data, table.u32());
-	for (uint i = 0; i < ARRAYSIZE(record.positions); i++) {
-		record.positions[i].x = positions.u16();
-		record.positions[i].y = positions.u16();
-		record.positions[i].height = positions.u16();
-		record.positions[i].pitch = positions.u16();
-		record.positions[i].angle = positions.u16();
-	}
+	record.positions = table.u32();
 }
 
 Common::SeekableReadStream *UAKMGame::openElement(const Element &element) {
@@ -424,6 +417,7 @@ void UAKMGame::enterCharacter(uint index) {
 	_textCleared = !_fullscreen && !_screen.isBlack();
 	clearText();
 	leaveScene();
+	debug(1, "Character %u, from room %u start position %u", index, _state.u16(GameState::kRoom), _state.u8(GameState::kStartPosition));
 	_state.setU16(GameState::kCharacter, index);
 	_state.u8(GameState::kInCharacter) = 1;
 	_state.u8(GameState::kInRoom) = 0;
@@ -500,8 +494,19 @@ void UAKMGame::enterRoom(uint index, uint position) {
 			error("Room %u: bad 3D data", index);
 		setRoomWindow(_window);
 	}
-	if (position < ARRAYSIZE(_scene.positions))
-		_room->enter(_scene.positions[position]);
+	if (_scene.positions) {
+		// The original indexes the room's position list with the start position byte, which the scripts set (flag F9)
+		// before they go back to a room: a room has a position for each way into it, often more than four.
+		RecordReader reader(_roomMap, _scene.positions + position * 10);
+		RoomPosition start;
+		start.x = reader.u16();
+		start.y = reader.u16();
+		start.height = reader.u16();
+		start.pitch = reader.u16();
+		start.angle = reader.u16();
+		debug(1, "Room %u start position %u: %d,%d,%d,%d,%d", index, position, start.x, start.y, start.height, start.pitch, start.angle);
+		_room->enter(start);
+	}
 	for (uint i = 0; i < kLabelCount; i++)
 		_objectCursors[i] = ObjectCursor();
 	_label = kNoLabel;
@@ -1468,6 +1473,70 @@ Common::String UAKMGame::describe() {
 	return Common::String::format("room %u char %u mode %s position %s points %u text %u label %d icons %x cursor %u", _state.u16(GameState::kRoom),
 		_state.u16(GameState::kCharacter), _state.u8(GameState::kInCharacter) ? "character" : (_room ? "room" : "none"),
 		position.c_str(), _state.u16(GameState::kPoints), _text.size(), (int16)_label, _actionBits, _interface.cursor());
+}
+
+Common::String UAKMGame::roomMap() {
+	if (!_room)
+		return "map none";
+	Common::String text = "map objects";
+	for (uint i = 0; i < _room->objectCount(); i++) {
+		int32 x = 0, y = 0;
+		_room->objectPosition(i, x, y);
+		int32 px, py, ph;
+		const int polygons = _room->labelPosition(i, px, py, ph);
+		text += Common::String::format(" %u@%d,%d/p%d@%d,%d,%d", i, x, y, polygons, px >> 12, py >> 12, ph >> 12);
+	}
+	return text + "\n" + _room->world().describeWalls();
+}
+
+Common::String UAKMGame::scanLabels(int step) {
+	// For the control file: what labelAt() gives at the points of a grid of the window.
+	if (!_room)
+		return "labels none";
+	step = CLIP(step, 1, 16);
+	struct Found {
+		uint count = 0;
+		int64 sumX = 0, sumY = 0;
+		Common::Rect box;
+		Common::Point best;
+		int64 bestDistance = -1;
+	};
+	Common::Array<Found> found(_room->objectCount());
+	const int w = _roomRect.width(), h = _roomRect.height();
+	for (int pass = 0; pass < 2; pass++) {
+		for (int y = step / 2; y < h; y += step) {
+			for (int x = step / 2; x < w; x += step) {
+				const uint16 label = _room->labelAt(x, y);
+				if (label >= found.size())
+					continue;
+				Found &f = found[label];
+				if (!pass) {
+					if (!f.count)
+						f.box = Common::Rect(x, y, x + 1, y + 1);
+					else
+						f.box.extend(Common::Rect(x, y, x + 1, y + 1));
+					f.count++;
+					f.sumX += x;
+					f.sumY += y;
+				} else {
+					const int64 dx = x - f.sumX / f.count, dy = y - f.sumY / f.count;
+					if (f.bestDistance < 0 || dx * dx + dy * dy < f.bestDistance) {
+						f.bestDistance = dx * dx + dy * dy;
+						f.best = Common::Point(x, y);
+					}
+				}
+			}
+		}
+	}
+	Common::String text = "labels";
+	for (uint i = 0; i < found.size(); i++) {
+		const Found &f = found[i];
+		if (!f.count)
+			continue;
+		text += Common::String::format(" %u@%d,%d/n%u/box%d,%d,%d,%d", i, f.best.x + _roomRect.left, f.best.y + _roomRect.top, f.count,
+			f.box.left + _roomRect.left, f.box.top + _roomRect.top, f.box.right + _roomRect.left, f.box.bottom + _roomRect.top);
+	}
+	return text;
 }
 
 // Saved games

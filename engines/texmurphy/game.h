@@ -141,7 +141,7 @@ struct SceneRecord {
 	Element animation, vr;
 	Common::Array<byte> items, itemIds;
 	Common::Array<uint32> objects;
-	RoomPosition positions[4];
+	uint32 positions = 0; ///< In MAP.LZ: the start positions, 10 bytes each, indexed by the start position byte.
 };
 
 /** A place for wrapped text on the screen (0x9da09). */
@@ -225,6 +225,12 @@ public:
 	/** From here on puzzles end at once with a result, or not for a result of -1. */
 	void setTestPuzzle(int result) { _testPuzzle = result; }
 	GameState &state() { return _state; }
+	/** What a player sees, for the control file: changes nothing. */
+	Common::String playerView();
+	/** The objects of the room under the pointer, from a grid of points: changes nothing. */
+	Common::String scanLabels(int step);
+	/** The walls of the room and where its objects are: changes nothing. */
+	Common::String roomMap();
 	Room *currentRoom() { return _room.get(); }
 
 private:

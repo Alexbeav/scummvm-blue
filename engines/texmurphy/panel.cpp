@@ -1460,4 +1460,51 @@ void UAKMGame::drawTravelMarker(int location, int sublocation, bool on) {
 	_screen.present("travel-marker");
 }
 
+// The control file of a player (test_script.cpp): what the screen shows, read only.
+
+Common::String UAKMGame::playerView() {
+	Common::String text = Common::String::format("view mode=%s walking=%d waiting=%d fullscreen=%d over=%d panel=%d day=%u points=%u room=%u char=%u",
+		_state.u8(GameState::kInCharacter) ? "character" : (_room ? "room" : "none"), _walking, _waiting, _fullscreen, _gameOver,
+		(int)_panelMode, _state.u8(0xb7998), _state.u16(GameState::kPoints), _state.u16(GameState::kRoom), _state.u16(GameState::kCharacter));
+	if (_room) {
+		const RoomPosition &p = _room->position();
+		text += Common::String::format(" position=%d,%d,%d,%d,%d", p.x, p.y, p.height, p.pitch, p.angle);
+	}
+	text += Common::String::format(" label=%d icons=%x cursor=%u useitem=%d selected=%u roomrect=%d,%d,%d,%d buttons=%x",
+		_label == Room::kNoLabel ? -1 : (int)_label, _actionBits, _interface.cursor(), _useItem, _selectedItem,
+		_roomRect.left, _roomRect.top, _roomRect.right, _roomRect.bottom, _buttonMask);
+	text += "\ntext:";
+	for (uint i = 0; i < _text.size(); i++)
+		text += " " + _text[i];
+	if (_state.u8(GameState::kInCharacter)) {
+		text += Common::String::format("\nchoices bits=%x", _choiceBits);
+		for (uint i = 0; i < kChoiceCount; i++)
+			text += Common::String::format(" %c=\"%s\"", 'A' + i, _choices[i].c_str());
+	}
+	if (_list) {
+		const bool topics = _list == GameState::kTopicList;
+		const uint count = _state.u8(_list), top = _state.u8(_list + 1);
+		text += Common::String::format("\nlist %s count=%u top=%u", topics ? "topics" : "items", count, top);
+		for (uint i = 0; i < kListLines && top + i < count; i++) {
+			const byte id = _state.u8(_list + 5 + top + i);
+			text += Common::String::format("\n  row %u id=%u at=%d,%d \"%s\"", i, id, kListX + 8, kListY + i * kListLineHeight + kListLineHeight / 2,
+				_exe.string(_exe.pointer((topics ? kTopicNames : kItemNames) + id * 4)).c_str());
+		}
+	}
+	const uint32 list = GameState::kInventoryList;
+	text += "\ninventory:";
+	for (uint i = 0; i < _state.u8(list); i++) {
+		const byte id = _state.u8(list + 5 + i);
+		text += Common::String::format(" %u=\"%s\"", id, _exe.string(_exe.pointer(kItemNames + id * 4)).c_str());
+	}
+	text += "\nbuttons:";
+	for (uint id = kButtonPanel; id <= kButtonExit; id++) {
+		const Common::Rect r = _interface.buttonHotspot(id);
+		if (r.isEmpty() || !_interface.mainButtonOn(id, _buttonMask))
+			continue;
+		text += Common::String::format(" %u/%s=%d,%d", id, Interface::buttonName((ButtonId)id), (r.left + r.right) / 2, (r.top + r.bottom) / 2);
+	}
+	return text;
+}
+
 } // End of namespace TexMurphy

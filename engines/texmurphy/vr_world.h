@@ -23,6 +23,7 @@
 #define TEXMURPHY_VR_WORLD_H
 
 #include "common/array.h"
+#include "common/str.h"
 
 #include "texmurphy/vr_renderer.h"
 
@@ -76,6 +77,8 @@ public:
 	bool isMoving() const;
 	/** The view without a movement: ends a glance. */
 	void look();
+	/** The walls of the current level in the units of position(), for the control file: changes nothing. */
+	Common::String describeWalls() const;
 	void updateCamera();
 
 	enum {

@@ -62,6 +62,8 @@ public:
 	void showObject(uint index, bool visible);
 	/** True when pick() can return this: an object, or the polygons with this name. */
 	bool canPick(uint32 value) const;
+	/** The mean of the vertices of the polygons that pick() gives as this value; returns how many polygons, -1 when all are hidden. */
+	int pickPosition(uint32 value, int32 &x, int32 &y, int32 &h) const;
 	uint visibleObjectCount() const { return _visible.size(); }
 	uint drawnPolygonCount() const { return _drawList.size(); }
 	const int32 *objectPosition(uint index) const { return _objects[index].position; }

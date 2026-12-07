@@ -44,10 +44,13 @@
 namespace TexMurphy {
 
 TestScript::TestScript(TexMurphyEngine *engine) : _engine(engine), _line(0), _wait(kWaitNone), _waitArg(0),
-		_active(false), _frameLog(false), _remote(false), _fast(0), _timing(false), _timingTick(0) {
+		_active(false), _frameLog(false), _remote(false), _fast(0), _timing(false), _timingTick(0),
+		_control(false), _player(false), _controlLines(0), _replyLine(-1), _lastPoll(0) {
 }
 
 void TestScript::log(const Common::String &text) {
+	if (_control && _replyLine >= 0)
+		_reply += text + "\n";
 	if (_remote) {
 		puts(text.c_str());
 		fflush(stdout);
@@ -60,6 +63,17 @@ void TestScript::log(const Common::String &text) {
 }
 
 bool TestScript::load() {
+	if (ConfMan.hasKey("tex_ctl")) {
+		_control = true;
+		_controlPath = ConfMan.get("tex_ctl");
+		_player = ConfMan.getBool("tex_ctl_player");
+		if (ConfMan.hasKey("tex_test_out"))
+			_outDir = ConfMan.get("tex_test_out") + "/";
+		_log.open(Common::Path(_outDir + "state.log", Common::Path::kNativeSeparator));
+		_active = true;
+		log(_player ? "control file, player only" : "control file");
+		return true;
+	}
 	if (!ConfMan.hasKey("tex_test"))
 		return false;
 
@@ -202,10 +216,41 @@ void TestScript::checkArchives() {
 	}
 }
 
+bool TestScript::isPlayerCommand(const Common::String &cmd) const {
+	static const char *const allowed[] = {
+		"wait", "waitmovie", "waitmovieend", "waitshown", "move", "click", "rclick", "key", "keydown", "keyup", "button",
+		"mousedelta", "screenshot", "state", "see", "labels", "map", "quit"
+	};
+	for (uint i = 0; i < ARRAYSIZE(allowed); i++) {
+		if (cmd == allowed[i])
+			return true;
+	}
+	return false;
+}
+
 bool TestScript::execute(const Common::Array<Common::String> &args) {
 	const Common::String &cmd = args[0];
 	const int a = args.size() > 1 ? atoi(args[1].c_str()) : 0;
 	const int b = args.size() > 2 ? atoi(args[2].c_str()) : 0;
+
+	if (_player && !isPlayerCommand(cmd)) {
+		log("REFUSED " + cmd + ": not the input of a player");
+		return true;
+	}
+	if (cmd == "see") {
+		log("state " + _engine->describeState());
+		if (_engine->game() && _engine->isPlaying())
+			log(_engine->game()->playerView());
+		return true;
+	}
+	if (cmd == "map") {
+		log(_engine->game() && _engine->isPlaying() ? _engine->game()->roomMap() : "map none");
+		return true;
+	}
+	if (cmd == "labels") {
+		log(_engine->game() && _engine->isPlaying() ? _engine->game()->scanLabels(args.size() > 1 ? a : 4) : "labels none");
+		return true;
+	}
 
 	if (cmd == "wait") {
 		_wait = kWaitFrames;
@@ -335,14 +380,86 @@ bool TestScript::execute(const Common::Array<Common::String> &args) {
 		_waitArg = skipsMovies() ? 3000 : 2000000000;
 	} else if (cmd == "quit") {
 		_line = _lines.size();
+		if (_control) {
+			endReply();
+			_active = false;
+			_engine->quitGame();
+		}
 	} else {
 		return false;
 	}
 	return true;
 }
 
+bool TestScript::pollControl() {
+	// The lines added to the control file; only whole lines.
+	const uint32 now = g_system->getMillis();
+	if (now - _lastPoll < 20)
+		return false;
+	_lastPoll = now;
+	Common::File file;
+	if (!file.open(Common::FSNode(Common::Path(_controlPath, Common::Path::kNativeSeparator))))
+		return false;
+	Common::String data;
+	char buffer[4096];
+	uint32 got;
+	while ((got = file.read(buffer, sizeof(buffer))) > 0)
+		data += Common::String(buffer, got);
+	file.close();
+	uint number = 0;
+	bool added = false;
+	for (uint start = 0; start < data.size();) {
+		const char *end = strchr(data.c_str() + start, '\n');
+		if (!end)
+			break;
+		const uint next = end - data.c_str() + 1;
+		number++;
+		if (number > _controlLines) {
+			Common::String line(data.c_str() + start, end);
+			line.trim();
+			_lines.push_back(line);
+			_lineNumbers.resize(_lines.size());
+			_lineNumbers[_lines.size() - 1] = number;
+			_controlLines = number;
+			added = true;
+		}
+		start = next;
+	}
+	return added;
+}
+
+void TestScript::endReply() {
+	if (!_control || _replyLine < 0)
+		return;
+	Common::DumpFile out;
+	const Common::String path = Common::String::format("%s.%d.out", _controlPath.c_str(), _replyLine);
+	if (out.open(Common::Path(path, Common::Path::kNativeSeparator))) {
+		out.writeString(_reply + "done\n");
+		out.flush();
+	}
+	_reply.clear();
+	_replyLine = -1;
+}
+
 void TestScript::run() {
 	while (_active && _wait == kWaitNone) {
+		if (_control) {
+			endReply();
+			if (_line >= _lines.size() && !pollControl())
+				return;
+			if (_line >= _lines.size())
+				return;
+			const uint index = _line++;
+			_replyLine = index < _lineNumbers.size() ? (int)_lineNumbers[index] : 0;
+			const Common::String line = _lines[index];
+			Common::Array<Common::String> args;
+			Common::StringTokenizer tokens(line, " \t");
+			while (!tokens.empty())
+				args.push_back(tokens.nextToken());
+			if (!args.empty() && args[0][0] != '#' && !execute(args))
+				log("FAILED line '" + line + "'");
+			continue;
+		}
 		if (_line >= _lines.size() && _remote) {
 			char buffer[8192];
 			puts("ready");

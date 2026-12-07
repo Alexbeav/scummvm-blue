@@ -252,6 +252,24 @@ RoomPosition VRWorld::position() const {
 	return position;
 }
 
+Common::String VRWorld::describeWalls() const {
+	if (_levels.empty())
+		return "walls none";
+	const Level &level = _levels[_level];
+	Common::String text = Common::String::format("walls level %u", _level);
+	for (uint i = 0; i < level.walls.size(); i++) {
+		const Wall &wall = level.walls[i];
+		if (wall.disabled || wall.vertices.empty())
+			continue;
+		text += Common::String::format(" w%x:", wall.id);
+		for (uint k = 0; k < wall.vertices.size(); k++) {
+			const WallVertex &v = level.vertices[wall.vertices[k]];
+			text += Common::String::format("%s%d,%d", k ? ";" : "", v.x >> 12, v.y >> 12);
+		}
+	}
+	return text;
+}
+
 void VRWorld::stop() {
 	_mouseX = _mouseY = 0;
 	_turn = _forward = 0;
