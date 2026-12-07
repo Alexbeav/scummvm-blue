@@ -223,6 +223,7 @@ void UAKMGame::executeOpcode(byte opcode) {
 		position.y = fetchWord();
 		position.angle = fetchWord();
 		position.pitch = Room::kKeep;
+		debug(1, "Script %x moves the player to %d,%d,%d,%d", _opcodeStart, position.x, position.y, position.height, position.angle);
 		room().setPosition(position);
 		break;
 	}

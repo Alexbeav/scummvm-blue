@@ -133,6 +133,8 @@ public:
 	byte mainButtonAt(const Common::Point &pos, uint32 on) const;
 	bool mainButtonOn(byte button, uint32 on) const;
 	bool isResumeButton(const Common::Point &pos, ButtonId id = kButtonResume) const { return _buttons[id].hotspot.contains(pos); }
+	/** Where a button of the screen is, for the control file. */
+	Common::Rect buttonHotspot(uint id) const { return id < 64 ? _buttons[id].hotspot : Common::Rect(); }
 	void drawResumeButton(ButtonId id = kButtonResume) { drawButton(id, 1); }
 	void drawResumeSprite(int x, int y);
 	/** The cursor for an object: the given one when its icon is on, or the first one that is. */

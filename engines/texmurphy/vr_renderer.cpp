@@ -444,6 +444,30 @@ bool VRRenderer::canPick(uint32 value) const {
 	return false;
 }
 
+int VRRenderer::pickPosition(uint32 value, int32 &x, int32 &y, int32 &h) const {
+	int64 sx = 0, sy = 0, sh = 0;
+	uint count = 0, polygons = 0, shown = 0;
+	for (uint i = 0; i < _polygons.size(); i++) {
+		const Polygon &polygon = _polygons[i];
+		if (pickValue(polygon) != value)
+			continue;
+		polygons++;
+		if (!(polygon.flags & (uint32)kHidden) && !(_objects[polygon.object].flags & (uint32)kHidden))
+			shown++;
+		for (uint k = 0; k < polygon.indices.size(); k++) {
+			const Point3 &v = _vertices[polygon.indices[k]];
+			sx += v.x;
+			sy += v.z;
+			sh += v.y;
+			count++;
+		}
+	}
+	x = count ? (int32)(sx / count) : 0;
+	y = count ? (int32)(sy / count) : 0;
+	h = count ? (int32)(sh / count) : 0;
+	return polygons && !shown ? -1 : (int)polygons;
+}
+
 const byte *VRRenderer::render() {
 	memset(_buffer.data(), 0, _buffer.size());
 	findVisible();

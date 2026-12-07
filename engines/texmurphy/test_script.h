@@ -49,6 +49,14 @@ class TexMurphyEngine;
  *   act, choose, examine, combine, travel, restore, status: see autoplay.cpp
  *   quit
  * The engine also quits after the last command.
+ *
+ * With the config key tex_ctl, commands come from that file instead: the engine reads the lines
+ * added to it while it runs, and writes what each one logs to "<tex_ctl>.<line number>.out",
+ * then "done". It does not quit at the end of the file. With tex_ctl_player=true only what a
+ * player does is accepted (wait, waitmovie, waitmovieend, waitshown, move, click, rclick, key,
+ * keydown, keyup, button, mousedelta) and what reads the screen (screenshot, state, see, labels).
+ *   see             what the screen shows: mode, text, choices, lists, inventory, buttons
+ *   labels [STEP]   the objects of the room under the pointer at a grid of points
  */
 class TestScript {
 public:
@@ -92,6 +100,9 @@ private:
 	void logBlock(const Common::String &name, Common::SeekableReadStream *stream);
 	void screenshot(const Common::String &name);
 	void logTiming();
+	bool pollControl();
+	void endReply();
+	bool isPlayerCommand(const Common::String &cmd) const;
 
 	TexMurphyEngine *_engine;
 	Common::Array<Common::String> _lines;
@@ -106,6 +117,12 @@ private:
 	Common::String _timingName, _timingState;
 	Common::String _outDir;
 	Common::DumpFile _log;
+	bool _control, _player;
+	Common::String _controlPath, _reply;
+	uint _controlLines;      ///< Lines of the control file taken so far
+	int _replyLine;          ///< The line of the control file that runs, or -1
+	uint32 _lastPoll;
+	Common::Array<uint> _lineNumbers;
 };
 
 } // End of namespace TexMurphy

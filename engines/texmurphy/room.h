@@ -66,6 +66,8 @@ public:
 	void showObject(byte index, bool visible); ///< 0x3ac21 and 0x3ac3f
 	/** 0x3abf9: the script label for the object at a point of the window. */
 	uint16 labelAt(int x, int y);
+	/** Where the polygons of a label are, for the control file. */
+	int labelPosition(uint index, int32 &x, int32 &y, int32 &h) const;
 
 	/** One frame: the animations run, then the player moves. Returns false when nothing moved. */
 	void walk(const VRWorld::Input &input, uint ticks);
