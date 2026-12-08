@@ -29,10 +29,25 @@
 
 #include "common/debug.h"
 #include "common/endian.h"
+#include "common/hashmap.h"
+#include "common/system.h"
 #include "common/stream.h"
 #include "common/textconsole.h"
 
 namespace TexMurphy {
+
+// Logs a position test of a room script when its result changes, and once a second while it repeats
+// (read-only, for steering by the log).
+static void traceTest(uint32 opcode, bool result, const Common::String &what) {
+	static Common::HashMap<uint32, bool> last;
+	static Common::HashMap<uint32, uint32> when;
+	const uint32 now = g_system->getMillis();
+	if (last.contains(opcode) && last[opcode] == result && now - when[opcode] < 1000)
+		return;
+	last[opcode] = result;
+	when[opcode] = now;
+	debug(1, "Script %x tests %s: %s", opcode, what.c_str(), result ? "yes" : "no");
+}
 
 enum {
 	kLabelOpcode = 0xe0,
@@ -271,6 +286,7 @@ void UAKMGame::executeOpcode(byte opcode) {
 		break;
 	case 0x98: {
 		const int16 limit = fetchWord();
+		traceTest(_opcodeStart, room().position().height > limit, Common::String::format("height %d > %d", room().position().height, limit));
 		jumpIf(room().position().height > limit);
 		break;
 	}
@@ -281,6 +297,7 @@ void UAKMGame::executeOpcode(byte opcode) {
 	case 0x9a: {
 		const int16 x1 = fetchWord(), y1 = fetchWord(), x2 = fetchWord(), y2 = fetchWord();
 		const RoomPosition &position = room().position();
+		traceTest(_opcodeStart, position.x >= MIN(x1, x2) && position.x <= MAX(x1, x2) && position.y >= MIN(y1, y2) && position.y <= MAX(y1, y2), Common::String::format("%d,%d in %d,%d-%d,%d", position.x, position.y, x1, y1, x2, y2));
 		jumpIf(position.x >= MIN(x1, x2) && position.x <= MAX(x1, x2) && position.y >= MIN(y1, y2) && position.y <= MAX(y1, y2));
 		break;
 	}

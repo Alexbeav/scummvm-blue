@@ -227,6 +227,7 @@ public:
 	GameState &state() { return _state; }
 	/** What a player sees, for the control file: changes nothing. */
 	Common::String playerView();
+	Common::String scrapsView();
 	/** The objects of the room under the pointer, from a grid of points: changes nothing. */
 	Common::String scanLabels(int step);
 	/** The walls of the room and where its objects are: changes nothing. */

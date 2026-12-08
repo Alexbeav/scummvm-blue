@@ -1497,6 +1497,7 @@ Common::String UAKMGame::playerView() {
 		const byte id = _state.u8(list + 5 + i);
 		text += Common::String::format(" %u=\"%s\"", id, _exe.string(_exe.pointer(kItemNames + id * 4)).c_str());
 	}
+	text += scrapsView();
 	text += "\nbuttons:";
 	for (uint id = kButtonPanel; id <= kButtonExit; id++) {
 		const Common::Rect r = _interface.buttonHotspot(id);
