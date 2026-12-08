@@ -10,6 +10,8 @@ Added in this fork
                                  (English Windows 3-CD version)
   The X-Files Game (1998)        new "xfiles" engine, plays to the ending
                                  (English DVD edition)
+  Under a Killing Moon (Access, new "texmurphy" engine, plays to the ending
+  1994)                          (English DOS CD version 1.97)
 
 No game data is included. You need your own copy of each game.
 
@@ -50,7 +52,15 @@ Setting up the games
     English\MININST). Only the English DVD edition is recognised.
     Controls: left click to act, Esc for the game menu.
 
-All three games are new work and are marked unstable. Please report bugs at
+  Under a Killing Moon
+    Add the folder that holds TEX197.EXE, ROOMTEXT.AP and the other .AP
+    files with all the game data in it (in the Steam copy this is the TEX3
+    folder). Only the English DOS CD version 1.97 is recognised.
+    Controls: as in the original. Space switches between walking and the
+    interactive mode, the mouse steers while walking, the right button
+    stops, P opens the main menu.
+
+All four games are new work and are marked unstable. Please report bugs at
 https://github.com/Alexbeav/scummvm-blue/issues with a save from just before
 the problem and a screenshot.
 
