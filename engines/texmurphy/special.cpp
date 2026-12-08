@@ -1372,6 +1372,13 @@ struct UAKMGame::Stasis {
 	}
 	void check() {
 		// 0x36fb7
+		// Read-only log of the machine for steering by the log, when something changed.
+		static uint32 lastLog = 0xffffffff;
+		const uint32 now = (step << 24) ^ (state(kLeft) << 16) ^ (state(kRight) << 8) ^ state(kShown);
+		if (now != lastLog) {
+			lastLog = now;
+			debug(1, "Stasis check: step %u left %u right %u shown %x", step, state(kLeft), state(kRight), state(kShown));
+		}
 		if (state(kShown) & 0x600 || step >= kStepCount)
 			return;
 		if (state(kLeft) < stepValue(3) || state(kLeft) > stepValue(5)) {
@@ -1761,6 +1768,7 @@ void UAKMGame::stasisMachine(uint16 flag) {
 		}
 		if (spot < 0 || moveSpot(places, spots[spot].value, current))
 			continue;
+		debug(1, "Stasis: spot %x at %d,%d", spots[spot].value, pos.x, pos.y);
 		const bool on = (shown & Stasis::kPowerOn) != 0;
 		switch (spots[spot].value) {
 		case 0x368d2:
@@ -2042,6 +2050,38 @@ void UAKMGame::loadDeviceColors(uint palette, uint file) {
 	const Common::Array<byte> colors = specialPart(palette, file);
 	for (uint i = kDeviceColor * 3; i < MIN<uint>(colors.size(), 768); i++)
 		_screen.palette()[i] = colors[i];
+}
+
+Common::String UAKMGame::scrapsView() {
+	// What a player sees of the scraps: where each piece lies and a visible point on it.
+	if (_panelMode != kPanelScraps)
+		return Common::String();
+	const uint mode = scrapMode();
+	if (mode > 1)
+		return Common::String();
+	Scraps scraps(*this, mode);
+	Common::String text = Common::String::format("\nscraps mode=%u count=%u", mode, scraps.pieces.size());
+	for (uint i = 0; i < scraps.pieces.size(); i++) {
+		const Scraps::Piece &piece = scraps.pieces[i];
+		int gx = -1, gy = -1;
+		for (int row = 0; row < piece.height && gx < 0; row += 2) {
+			for (int column = 0; column < piece.width; column += 2) {
+				if (scraps.pieceAt(Common::Point(piece.x + column, piece.y + row)) == (int)i) {
+					gx = piece.x + column;
+					gy = piece.y + row;
+					break;
+				}
+			}
+		}
+		text += Common::String::format("\n  piece %u at=%d,%d size=%d,%d order=%u rotation=%u grab=%d,%d", i, piece.x, piece.y,
+			piece.width, piece.height, piece.order, piece.rotation, gx, gy);
+	}
+	if (!mode) {
+		text += "\n  places";
+		for (uint i = 0; i + 5 < scraps.pieces.size(); i++)
+			text += Common::String::format(" %d,%d", (int16)_exe.u16(kScrapPlaces + i * 4), (int16)_exe.u16(kScrapPlaces + i * 4 + 2));
+	}
+	return text;
 }
 
 uint UAKMGame::scrapMode() const {
