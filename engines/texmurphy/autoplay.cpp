@@ -179,7 +179,7 @@ void UAKMGame::runTestRequest() {
 		_screen.fadeOut();
 		_screen.clear();
 		goTo(_exe.u8(kTravelTargets + a * 2), _exe.u8(kTravelTargets + a * 2 + 1));
-	} else if (cmd == "restore" && args[1].size() == (GameState::kEnd - GameState::kBase) * 2) {
+	} else if (cmd == "restore" && args.size() > 1 && args[1].size() == (GameState::kEnd - GameState::kBase) * 2) {
 		// The state block of a status line.
 		_screen.fadeOut();
 		leaveScene();

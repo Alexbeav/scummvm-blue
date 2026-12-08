@@ -42,7 +42,10 @@ static const Api kCrt[] = {
 	}},
 	CRT("malloc") { return w.allocate(w.arg(0)); }},
 	CRT("calloc") {
-		const uint32 n = w.arg(0) * w.arg(1), p = w.allocate(n);
+		const uint64 total = (uint64)w.arg(0) * w.arg(1);
+		if (total > 0xffffffff)
+			return 0;
+		const uint32 n = (uint32)total, p = w.allocate(n);
 		if (n)
 			memset(w.cpu().pointer(p, n), 0, n);
 		return p;

@@ -204,9 +204,14 @@ void Dos::dos(Regs &r) {
 		r.cx(512);
 		r.dx(0x7fff);
 		break;
-	case 0x39:
-		makeDirectory(text(address(r, r.ds, r.d)));
+	case 0x39: {
+		const Common::String name = text(address(r, r.ds, r.d));
+		if (isDirectory(name) || fileExists(name))
+			fail(r, 5); // access denied, as DOS answers for an existing name
+		else
+			makeDirectory(name);
 		break;
+	}
 	case 0x3b: {
 		const Common::String name = text(address(r, r.ds, r.d));
 		if (!setDirectory(name))
@@ -274,7 +279,8 @@ void Dos::dos(Regs &r) {
 			break;
 		}
 		if (!n) {
-			o->data.resize(MIN(o->position, (uint32)o->data.size()));
+			// DOS sets the size of the file to the position, also beyond its end.
+			o->data.resize(o->position);
 			o->changed = true;
 			r.a = 0;
 		} else {
@@ -287,8 +293,8 @@ void Dos::dos(Regs &r) {
 		debug(2, "delete %s", name.c_str());
 		if (!fileExists(name))
 			fail(r, 2);
-		else
-			deleteFile(name);
+		else if (!deleteFile(name))
+			fail(r, 5); // an installed file, read only
 		break;
 	}
 	case 0x42: {
@@ -341,7 +347,7 @@ void Dos::dos(Regs &r) {
 			fail(r, 8);
 			break;
 		}
-		r.ax(descriptorFor(a, n - 1));
+		r.ax(descriptorFor(a, MAX<uint32>(n, 16) - 1));
 		break;
 	}
 	case 0x49: {

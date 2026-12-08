@@ -145,7 +145,8 @@ void BICDecoder::readNextPacket() {
 	const uint32 size = _stream->readUint32LE();
 	if (size > (uint32)(_stream->size() - _stream->pos())) {
 		warning("BICDecoder: frame %d is cut off", _videoTrack->getCurFrame() + 1);
-		_videoTrack->decode(nullptr, 0);
+		static const byte nothing = 0;
+		_videoTrack->decode(&nothing, 0);
 		return;
 	}
 	byte *data = (byte *)malloc(MAX<uint32>(size, 1));

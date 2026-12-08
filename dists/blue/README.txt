@@ -10,8 +10,8 @@ Added in this fork
                                  (English Windows 3-CD version)
   The X-Files Game (1998)        new "xfiles" engine, plays to the ending
                                  (English DVD edition)
-  Under a Killing Moon (Access, new "texmurphy" engine, plays to the ending
-  1994)                          (English DOS CD version 1.97)
+  Under a Killing Moon (1994)    new "texmurphy" engine, plays to the ending
+                                 (English DOS CD version 1.97)
 
 No game data is included. You need your own copy of each game.
 

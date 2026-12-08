@@ -1126,7 +1126,7 @@ void Dos::vesa(Regs &r) {
 			break;
 		}
 		if (r.bl() == 0)
-			_pitch = r.cx();
+			_pitch = MAX<uint16>(1, r.cx());
 		else if (r.bl() != 1)
 			unknown(0x10, r);
 		r.bx(_pitch);

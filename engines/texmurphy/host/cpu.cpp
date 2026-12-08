@@ -168,7 +168,9 @@ uint32 CPU::call(uint32 address, const uint32 *args, int count, uint32 ecx) {
 }
 
 void CPU::runSlice(int instructions) {
+	// count() is _count - _budget, so _count moves with _budget to keep it going on.
 	const int budget = _budget;
+	_count += instructions - budget;
 	_budget = instructions;
 	_sliceEnd = false;
 	const bool returned = _returned;
@@ -176,6 +178,7 @@ void CPU::runSlice(int instructions) {
 	run();
 	_returned = returned;
 	_sliceEnd = false;
+	_count -= _budget - budget;
 	_budget = budget;
 }
 
