@@ -70,10 +70,11 @@ template<>
 void replacePuzzles<0>(Host::Windows &) {
 }
 
-OverseerTest::OverseerTest(Host::Windows &windows) : _w(windows), _line(0), _wake(0), _end(0), _step(0), _arg(0), _address(0), _value(0), _self(0), _calls(0), _ended(0), _remote(false), _ready(false) {
+OverseerTest::OverseerTest(Host::Windows &windows) : _w(windows), _line(0), _wake(0), _end(0), _step(0), _arg(0), _address(0), _value(0), _self(0), _calls(0), _ended(0), _remote(false), _ready(false), _player(false) {
 	if (!ConfMan.hasKey("tex_test"))
 		return;
 	_out = ConfMan.get("tex_test_out") + "/";
+	_player = ConfMan.hasKey("tex_test_player") && ConfMan.getBool("tex_test_player");
 	_log.open(Common::Path(_out + "state.log", Common::Path::kNativeSeparator));
 	Common::File file;
 	if (!file.open(Common::FSNode(ConfMan.getPath("tex_test")))) {
@@ -114,7 +115,7 @@ bool OverseerTest::address(const Common::String &text, uint32 &a, uint32 size) {
 	} else {
 		a = strtoul(text.c_str(), nullptr, 16);
 	}
-	return a >= Host::CPU::kLowest && a <= limit - size;
+	return size <= limit && a >= Host::CPU::kLowest && a <= limit - size;
 }
 
 void OverseerTest::mouse(uint32 message) {
@@ -243,6 +244,13 @@ void OverseerTest::execute(const Common::String &line) {
 	const Common::String &c = s[0];
 	const int x = atoi(s[1].c_str()), y = atoi(s[2].c_str());
 	uint32 a = 0;
+	// With tex_test_player only what a player can do (and reading) is allowed.
+	if (_player && (c == "poke" || c == "call" || c == "ask" || c == "speed" || c == "movies" || c == "puzzles")) {
+		log("REFUSED " + line);
+		if (_remote)
+			puts("REFUSED");
+		return;
+	}
 	if (c == "wait") {
 		_wake = _w.now() + x;
 	} else if (c == "move") {
