@@ -314,8 +314,10 @@ void ConfigDialog::testVideo() {
 		const uint32 start = g_system->getMillis();
 		for (uint y = 0; y < kRollHeight; y++)
 			memcpy(surface.getBasePtr(kRollX, kRollY + y), &pixels[(y + shift) % kRollHeight * kRollWidth], kRollWidth);
-		time += g_system->getMillis() - start;
+		// The original times its writes to the video memory, which present() does here. The wait
+		// for the retrace only keeps the roll visible and is not timed.
 		_screen.present("dialog-roll");
+		time += g_system->getMillis() - start;
 		_engine->waitRetrace();
 	}
 	// The time is in 1/120 s.

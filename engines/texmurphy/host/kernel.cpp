@@ -106,6 +106,31 @@ static void writeTime(Windows &w, uint32 to) {
 		w.cpu().write16(to + i * 2, v[i]);
 }
 
+/** A FILETIME (100 ns since 1601) as year, month, day of week, day, hour, minute, second, ms. */
+static void splitFileTime(uint64 t, uint16 v[8]) {
+	const uint64 ms = t / 10000;
+	int64 days = (int64)(ms / 86400000);
+	const uint32 rest = (uint32)(ms % 86400000);
+	v[2] = (uint16)((days + 1) % 7); // 1601-01-01 was a Monday
+	// Days since 1601-01-01 to a civil date (H. Hinnant's algorithm, from 0000-03-01).
+	days += 584694;
+	const int64 era = days / 146097, doe = days - era * 146097;
+	const int64 yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+	const int64 doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
+	const int64 d = doy - (153 * mp + 2) / 5 + 1, m = mp < 10 ? mp + 3 : mp - 9;
+	v[0] = (uint16)(yoe + era * 400 + (m <= 2 ? 1 : 0));
+	v[1] = (uint16)m;
+	v[3] = (uint16)d;
+	v[4] = (uint16)(rest / 3600000);
+	v[5] = (uint16)(rest / 60000 % 60);
+	v[6] = (uint16)(rest / 1000 % 60);
+	v[7] = (uint16)(rest % 1000);
+}
+
+static uint64 readFileTime(Windows &w, uint32 from) {
+	return w.cpu().read32(from) | (uint64)w.cpu().read32(from + 4) << 32;
+}
+
 static void writeFound(Windows &w, uint32 to, const FileSearch::Entry &e) {
 	memset(w.cpu().pointer(to, 320), 0, 320);
 	w.cpu().write32(to, e.isDirectory ? 0x10 : 0x20);
@@ -283,18 +308,17 @@ static const Api kKernel[] = {
 			w.cpu().write8(w.arg(1), 136);
 			w.setText(w.arg(1) + 8, "C:\\TEX\\" + name, 128);
 		}
-		if (style & 0x200) {
-			w.deleteFile(name);
-			return 1;
-		}
+		if (style & 0x200)
+			return w.deleteFile(name) ? 1 : fail(w, w.fileExists(name) ? 5 : kErrorNotFound, kInvalid);
 		if (style & 0x4000)
 			return w.fileExists(name) ? 1 : fail(w, kErrorNotFound, kInvalid);
 		return createFile(w, name, (style & 3) != 0 || (style & 0x1000), style & 0x1000 ? 2 : 3);
 	}},
 	API(DeleteFileA, 1) {
 		const bool there = w.fileExists(w.text(w.arg(0)));
-		w.deleteFile(w.text(w.arg(0)));
-		return there ? 1 : fail(w, kErrorNotFound, 0);
+		if (!there)
+			return fail(w, kErrorNotFound, 0);
+		return w.deleteFile(w.text(w.arg(0))) ? 1 : fail(w, 5, 0); // access denied
 	}},
 	API(CopyFileA, 3) {
 		Common::SeekableReadStream *s = w.openStream(w.text(w.arg(0)));
@@ -392,14 +416,30 @@ static const Api kKernel[] = {
 			w.setText(w.arg(6), "FAT", w.arg(7));
 		return 1;
 	}},
-	NOTHING(FileTimeToLocalFileTime, 2, 1),
+	API(FileTimeToLocalFileTime, 2) {
+		// Local time is taken as UTC.
+		const uint64 t = readFileTime(w, w.arg(0));
+		w.cpu().write32(w.arg(1), (uint32)t);
+		w.cpu().write32(w.arg(1) + 4, (uint32)(t >> 32));
+		return 1;
+	}},
 	API(FileTimeToSystemTime, 2) {
-		writeTime(w, w.arg(1));
+		const uint64 t = readFileTime(w, w.arg(0));
+		if (t >> 63)
+			return fail(w, 87, 0);
+		uint16 v[8];
+		splitFileTime(t, v);
+		for (int i = 0; i < 8; i++)
+			w.cpu().write16(w.arg(1) + i * 2, v[i]);
 		return 1;
 	}},
 	API(FileTimeToDosDateTime, 3) {
-		w.cpu().write16(w.arg(1), 0x2421);
-		w.cpu().write16(w.arg(2), 0);
+		uint16 v[8];
+		splitFileTime(readFileTime(w, w.arg(0)), v);
+		if (v[0] < 1980 || v[0] > 2107)
+			return fail(w, 87, 0);
+		w.cpu().write16(w.arg(1), (uint16)((v[0] - 1980) << 9 | v[1] << 5 | v[3]));
+		w.cpu().write16(w.arg(2), (uint16)(v[4] << 11 | v[5] << 5 | v[6] / 2));
 		return 1;
 	}},
 	API(GetPrivateProfileStringA, 6) {

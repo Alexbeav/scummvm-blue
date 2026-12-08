@@ -130,7 +130,7 @@ bool DosTest::address(const Common::String &text, uint32 &a, uint32 size) {
 	}
 	if (*end == '+')
 		a += strtoul(end + 1, nullptr, 16);
-	return a <= limit - size;
+	return size <= limit && a <= limit - size;
 }
 
 void DosTest::shot(const Common::String &name) {
@@ -207,6 +207,13 @@ void DosTest::loopTurn() {
 			_turn = true;
 			execute(line.substr(3));
 			_turn = false;
+			continue;
+		}
+		uint32 f = 0;
+		if (!address(s[1], f, 4)) {
+			// Counted as ended, so that status does not wait for it forever.
+			_done++;
+			log("FAILED " + line + ": no function there");
 			continue;
 		}
 		_turn = true;
@@ -366,7 +373,10 @@ void DosTest::execute(const Common::String &line) {
 				text += Common::String::format("%02x", _d.cpu().read8(a + i));
 		puts(text.c_str());
 	} else if (c == "call") {
-		puts(Common::String::format("result %x", callNow(s)).c_str());
+		if (!address(s[1], a, 4))
+			puts("FAILED no function there");
+		else
+			puts(Common::String::format("result %x", callNow(s)).c_str());
 	} else if (c == "ask") {
 		hook();
 		_asks.push_back(line);

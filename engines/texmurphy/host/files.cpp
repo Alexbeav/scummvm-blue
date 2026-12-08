@@ -207,8 +207,9 @@ bool Files::isDirectory(const Common::String &name) {
 	return !g_system->getSavefileManager()->listSavefiles(saveName(name) + "-*").empty();
 }
 
-void Files::deleteFile(const Common::String &name) {
-	g_system->getSavefileManager()->removeSavefile(saveName(name));
+bool Files::deleteFile(const Common::String &name) {
+	// Only what the program wrote can go; the installed files are read only, as on a CD.
+	return g_system->getSavefileManager()->removeSavefile(saveName(name));
 }
 
 FileSearch *Files::findFiles(const Common::String &pattern) {

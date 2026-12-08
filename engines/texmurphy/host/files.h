@@ -82,7 +82,8 @@ public:
 	bool fileExists(const Common::String &name, uint32 *size = nullptr);
 	bool isDirectory(const Common::String &name);
 	void makeDirectory(const Common::String &name) { _made.push_back(cleanName(name)); }
-	void deleteFile(const Common::String &name);
+	/** False for an installed file, which cannot be deleted. */
+	bool deleteFile(const Common::String &name);
 	FileSearch *findFiles(const Common::String &pattern);
 	Common::String readIni(const Common::String &file, const Common::String &section, const Common::String &key, const Common::String &def);
 	void writeIni(const Common::String &file, const Common::String &section, const Common::String &key, const Common::String &value);

@@ -263,7 +263,7 @@ private:
 	uint32 _ea, _offset, _segment, _start;
 
 	void check(uint32 a, uint32 n) {
-		if (a - _lowest > _size - _lowest - n)
+		if (n > _size - _lowest || a - _lowest > _size - _lowest - n)
 			fail("memory access", a);
 	}
 	void run();

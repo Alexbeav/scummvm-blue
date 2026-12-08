@@ -62,7 +62,7 @@ public:
 				const Common::Array<byte> &b = _blocks.front();
 				const uint size = _wide ? 2 : 1;
 				for (; i < n && _at + size <= b.size(); _at += size)
-					out[i++] = _wide ? (int16)READ_LE_UINT16(&b[_at]) : (int16)((b[_at] - 128) << 8);
+					out[i++] = _wide ? (int16)READ_LE_UINT16(&b[_at]) : (int16)((b[_at] - 128) * 256);
 				if (_at + size > b.size()) {
 					_blocks.pop();
 					_at = 0;
@@ -142,12 +142,16 @@ public:
 		}
 	}
 
-	void finish(Windows &w, uint n) {
-		for (; n && !headers.empty(); n--) {
-			const uint32 h = headers.front();
-			headers.pop_front();
+	/** The callback can close the device (handle id), so nothing of it is used after one. */
+	static void finish(Windows &w, uint32 id, uint n) {
+		for (; n; n--) {
+			WaveOut *o = dynamic_cast<WaveOut *>(w.object(id));
+			if (!o || o->headers.empty())
+				return;
+			const uint32 h = o->headers.front();
+			o->headers.pop_front();
 			w.cpu().write32(h + 16, (w.cpu().read32(h + 16) & ~kFlagQueued) | kFlagDone);
-			report(w, 0x3bd, h);
+			o->report(w, 0x3bd, h);
 		}
 	}
 };
@@ -166,10 +170,12 @@ public:
 };
 
 void serviceWaves(Windows &w) {
-	for (uint i = 0; i < w._waves.size(); i++) {
-		WaveOut *o = dynamic_cast<WaveOut *>(w.object(w._waves[i]));
+	// A callback can close a device and so change the list.
+	const Common::Array<uint32> waves = w._waves;
+	for (uint i = 0; i < waves.size(); i++) {
+		WaveOut *o = dynamic_cast<WaveOut *>(w.object(waves[i]));
 		if (o)
-			o->finish(w, o->stream->takeDone());
+			WaveOut::finish(w, waves[i], o->stream->takeDone());
 	}
 }
 
@@ -306,7 +312,7 @@ static const Api kMedia[] = {
 			return 5;
 		o->stream->clear();
 		o->stream->setPaused(false);
-		o->finish(w, 0xffffffff);
+		WaveOut::finish(w, w.arg(0), 0xffffffff);
 		return 0;
 	}},
 	API(waveOutClose, 1) {

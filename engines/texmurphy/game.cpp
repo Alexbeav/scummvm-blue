@@ -565,6 +565,8 @@ void UAKMGame::showRoomPreview(uint position) {
 	memcpy(_screen.palette() + kViewColor * 3, &palette[palette.size() - 0x300 + kViewColor * 3], kViewColorCount * 3);
 	_screen.updatePalette(kViewColor, kViewColorCount);
 	for (uint i = 0; i < count && !_engine->shouldQuit(); i++) {
+		if (plan[order + i] >= count)
+			continue;
 		const byte *part = &plan[parts + 1 + plan[order + i] * 8];
 		const Common::Rect clip(x + READ_LE_UINT16(part), y + READ_LE_UINT16(part + 4),
 			x + READ_LE_UINT16(part + 2) + 1, y + READ_LE_UINT16(part + 6) + 1);
@@ -592,7 +594,8 @@ void UAKMGame::drawRoom() {
 		// The screen with 320x200 fills the one with 640x480.
 		for (int y = _roomRect.top * 480 / kLowLines; y < _roomRect.bottom * 480 / kLowLines; y++) {
 			byte *row = (byte *)_screen.surface().getBasePtr(0, y);
-			const byte *source = pixels + (y * kLowLines / 480 - _roomRect.top) * width;
+			// The first row can map to the line above the window.
+			const byte *source = pixels + MAX<int>(0, y * kLowLines / 480 - _roomRect.top) * width;
 			for (int x = 0; x < width * 2; x++)
 				row[_roomRect.left * 2 + x] = source[x / 2];
 		}

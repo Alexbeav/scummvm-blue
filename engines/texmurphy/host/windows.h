@@ -118,9 +118,9 @@ public:
 	uint32 loadLibrary(const Common::String &name);
 	uint32 entryPoint(uint32 module);
 	uint32 exportAddress(uint32 module, const Common::String &name);
-	/** Replace a function of the program. */
 	/** Make a function for a table of the program. */
 	uint32 makeFunction(const char *name, int args, Function function) { return stub(addCall("program", name, args, function)); }
+	/** Replace a function of the program. */
 	void replace(uint32 address, const char *name, int args, Function function);
 	/** Make an object with functions. */
 	uint32 newInterface(const Api *api, int count, uint32 extra = 0);
