@@ -42,6 +42,7 @@ class Windows;
  *     ask FUNCTION THIS [ARGUMENTS]: as call, but does not wait until it has ended
  *     read ADDRESS SIZE, status, puzzles RESULT (the result of each puzzle when it is closed)
  *   until ADDRESS VALUE [MS], call FUNCTION THIS [ARGUMENTS], quit
+ * With tex_test_player poke, call, ask, speed, movies and puzzles are refused.
  * Numbers of addresses, keys and values are hexadecimal; [A]+B is through a pointer.
  */
 class OverseerTest {
@@ -66,7 +67,7 @@ private:
 	uint _line;
 	uint32 _wake, _end;
 	int _step, _arg, _calls, _ended;
-	bool _remote, _ready;
+	bool _remote, _ready, _player;
 	struct Call {
 		uint32 function, self;
 		Common::Array<uint32> args;
