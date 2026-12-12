@@ -97,6 +97,7 @@ public:
 	// Saved games, from the game itself
 	void gameLoadDialog();
 	void gameSaveDialog();
+	void gameSave();
 
 	uint getRandom(uint n) { return _random.getRandomNumber(n - 1); }
 	uint rnd(uint n) { return n ? getRandom(n) : 0; }
@@ -159,7 +160,7 @@ private:
 	bool _fast, _trace;
 	uint32 _fastTicks, _clockBase;
 
-	bool _gameSave;
+	bool _gameSave, _saveWanted;
 	SavedGame *_pendingLoad;
 };
 
