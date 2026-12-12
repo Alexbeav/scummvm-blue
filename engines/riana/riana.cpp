@@ -47,7 +47,7 @@ static const uint32 kSaveVersion = 1;
 
 RianaEngine::RianaEngine(OSystem *syst, const ADGameDescription *desc) : Engine(syst), _desc(desc), _random("riana"),
 	_test(nullptr), _disc(0), _suspend(0), _clears(0), _lastPass(0), _hasTarget(false), _switching(false),
-	_cursor(nullptr), _lastSkip(0), _fast(false), _trace(false), _fastTicks(0), _clockBase(0), _gameSave(false),
+	_cursor(nullptr), _lastSkip(0), _fast(false), _trace(false), _fastTicks(0), _clockBase(0), _gameSave(false), _saveWanted(false),
 	_pendingLoad(nullptr) {
 	_emo[0] = _emo[1] = 0;
 	_testSlot = -1;
@@ -738,6 +738,12 @@ void RianaEngine::gameLoadDialog() {
 }
 
 void RianaEngine::gameSaveDialog() {
+	// Save at the end of the frame: messages that are already on their way
+	// (a persistent prop that sends itself its state again) belong in it.
+	_saveWanted = true;
+}
+
+void RianaEngine::gameSave() {
 	_gameSave = true;
 	const bool ok = _testSlot >= 0 ? saveGameState(_testSlot, "test").getCode() == Common::kNoError : saveGameDialog();
 	_gameSave = false;
@@ -787,6 +793,10 @@ bool RianaEngine::frame() {
 		if (_props[i]->_cls == MKTAG('Q', 'M', 'O', 'V'))
 			((MovieProp *)_props[i])->idle();
 	dispatch();
+	if (_saveWanted) {
+		_saveWanted = false;
+		gameSave();
+	}
 	for (Prop *p : _props)
 		if (p->_active && p->_shown)
 			p->move();
