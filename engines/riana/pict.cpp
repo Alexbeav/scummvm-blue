@@ -198,6 +198,9 @@ bool decodePicture(const Common::Array<byte> &data, const Graphics::PixelFormat 
 	if (data.size() < 34)
 		return false;
 	const uint32 size = MIN<uint32>(READ_BE_UINT32(&data[16]), data.size() - 20);
+	// The size field, then the frame.
+	if (size < 10)
+		return false;
 	Common::Array<byte> pict(size);
 	memcpy(&pict[0], &data[20], size);
 	// The decoder takes a size of 0 as a sign of a file header.

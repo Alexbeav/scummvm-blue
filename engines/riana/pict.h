@@ -33,6 +33,9 @@ struct Picture {
 	/** One byte for each pixel; 0 is transparent. Empty when all pixels are solid. */
 	Common::Array<byte> mask;
 
+	Picture() {}
+	Picture(const Picture &) = delete;
+	Picture &operator=(const Picture &) = delete;
 	~Picture() { surface.free(); }
 	bool solid(int x, int y) const;
 };

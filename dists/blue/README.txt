@@ -1,5 +1,5 @@
 ScummVM Blue for Windows (64-bit)
-==========================
+=================================
 
 ScummVM Blue is a fork of ScummVM that adds games upstream ScummVM does not
 play yet. Everything ScummVM supports still works.
