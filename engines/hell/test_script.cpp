@@ -40,7 +40,7 @@ namespace Hell {
 TestScript::TestScript(HellEngine *engine) : _engine(engine), _frameLog(false), _hold(false) {
 	if (ConfMan.hasKey("hell_test_out"))
 		_outDir = ConfMan.get("hell_test_out") + "/";
-	_log.open(Common::Path(_outDir + "state.log", Common::Path::kNativeSeparator));
+	_log.open(Common::Path(_outDir + "state.log", Common::Path::kNativeSeparator), true);
 }
 
 void TestScript::log(const Common::String &text) {
@@ -54,7 +54,7 @@ void TestScript::screenshot(const Common::String &name) {
 	byte palette[256 * 3];
 	g_system->getPaletteManager()->grabPalette(palette, 0, 256);
 	Common::DumpFile out;
-	bool ok = out.open(Common::Path(_outDir + name + ".png", Common::Path::kNativeSeparator));
+	bool ok = out.open(Common::Path(_outDir + name + ".png", Common::Path::kNativeSeparator), true);
 	if (ok)
 		ok = Image::writePNG(out, *_engine->screen(), palette);
 	log((ok ? "screenshot " : "FAILED screenshot ") + name);
@@ -111,7 +111,8 @@ bool TestScript::machineCommand(const Common::Array<Common::String> &args) {
 		m.key(code & 0x7f, false, (code & 0x100) != 0);
 		m.advance(60000);
 	} else if ((c == "down" || c == "up") && args.size() > 1) {
-		m.key(strtol(args[1].c_str(), nullptr, 16) & 0x7f, c == "down", false);
+		const uint16 code = (uint16)strtol(args[1].c_str(), nullptr, 16);
+		m.key(code & 0x7f, c == "down", (code & 0x100) != 0);
 		m.advance(60000);
 	} else if (c == "press" || c == "release") {
 		m.mouseButton(args.size() > 1 ? atoi(args[1].c_str()) : 0, c == "press");
@@ -149,18 +150,18 @@ bool TestScript::machineCommand(const Common::Array<Common::String> &args) {
 	return true;
 }
 
-Common::Array<Common::String> TestScript::readLines() const {
-	Common::Array<Common::String> lines;
+bool TestScript::readLines(Common::Array<Common::String> &lines) const {
 	Common::File file;
-	if (file.open(Common::FSNode(ConfMan.getPath("hell_test")))) {
-		while (!file.eos()) {
-			Common::String line = file.readLine();
-			if (file.eos() && line.empty())
-				break;
-			lines.push_back(line);
-		}
+	if (!file.open(Common::FSNode(ConfMan.getPath("hell_test"))))
+		return false;
+	lines.clear();
+	while (!file.eos()) {
+		Common::String line = file.readLine();
+		if (file.eos() && line.empty())
+			break;
+		lines.push_back(line);
 	}
-	return lines;
+	return true;
 }
 
 void TestScript::idle(uint32 &last, uint32 &shown) {
@@ -195,7 +196,11 @@ void TestScript::run(Cutscene &cutscene) {
 		log("FAILED cannot open the script");
 		return;
 	}
-	Common::Array<Common::String> lines = readLines();
+	Common::Array<Common::String> lines;
+	if (!readLines(lines)) {
+		log("FAILED cannot open the script");
+		return;
+	}
 	uint done = 0;
 	uint32 last = g_system->getMillis(), shown = 0, checked = last;
 	bool ended = false;
@@ -206,7 +211,10 @@ void TestScript::run(Cutscene &cutscene) {
 			idle(last, shown);
 			if (g_system->getMillis() - checked >= 200) {
 				checked = g_system->getMillis();
-				lines = readLines();
+				// The script may be in the middle of a write; keep the lines read before.
+				Common::Array<Common::String> newer;
+				if (readLines(newer))
+					lines = newer;
 			}
 			continue;
 		}

@@ -36,7 +36,7 @@ const ADGameDescription gameDescriptions[] = {
 			"SCRIPT.ML", "66e49ecf32c56776bc08e65e470cabd3", 27797),
 		Common::EN_ANY,
 		Common::kPlatformDOS,
-		ADGF_UNSTABLE,
+		ADGF_UNSTABLE | ADGF_CD,
 		GUIO1(GUIO_NONE)
 	},
 

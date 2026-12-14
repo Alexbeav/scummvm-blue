@@ -60,7 +60,7 @@ private:
 
 	void play(Cutscene &cutscene, const Common::String &name);
 	bool machineCommand(const Common::Array<Common::String> &args);
-	Common::Array<Common::String> readLines() const;
+	bool readLines(Common::Array<Common::String> &lines) const;
 	void idle(uint32 &last, uint32 &shown);
 	void screenshot(const Common::String &name);
 

@@ -24,6 +24,7 @@
 #define HELL_LIBRARY_H
 
 #include "common/array.h"
+#include "common/noncopyable.h"
 #include "common/path.h"
 #include "common/str.h"
 
@@ -37,7 +38,7 @@ namespace Hell {
  * A library (.ML, .PL, .SL, .TL, .GL): a 16-bit member count, the 32-bit offset
  * of the directory, then for each member a 32-bit offset and an 8-byte name.
  */
-class Library {
+class Library : Common::NonCopyable {
 public:
 	struct Entry {
 		Common::String name;

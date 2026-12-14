@@ -20,6 +20,7 @@
  */
 
 
+#include "common/memstream.h"
 #include "common/stream.h"
 #include "common/textconsole.h"
 
@@ -211,7 +212,8 @@ bool Flic::drawFrame(Graphics::Surface &target, byte *palette) {
 			chunkSize = _width * _height + 6;
 		if (chunkSize < 6 || chunkSize > start + size - chunkStart)
 			return false;
-		Common::SeekableReadStream *s = _stream->readStream(chunkSize - 6);
+		// A black chunk has no data, and readStream() does not take a size of 0.
+		Common::SeekableReadStream *s = chunkSize > 6 ? _stream->readStream(chunkSize - 6) : new Common::MemoryReadStream(nullptr, 0);
 
 		bool ok = true, drawn = true;
 		switch (chunkType) {
