@@ -8,6 +8,8 @@ Added in this fork
   Black Dahlia (Take 2, 1998)    new "blackdahlia" engine, plays to the ending
   Discworld Noir (1999)          Tinsel engine work, plays to the ending
                                  (English Windows 3-CD version)
+  Hell: A Cyberpunk Thriller     new "hell" engine, plays to the ending
+  (Take-Two, 1994)               (English DOS CD version)
   Riana Rouge (1997)             new "riana" engine, plays to the ending
                                  (English Windows 3-CD version)
   Ripper (Take-Two, 1996)        "ripper" engine (ScummVM pull request 8076),
@@ -81,6 +83,15 @@ Setting up the games
     Controls: left click to act, Space skips a movie, the small bar at the
     bottom of the screen opens Save, Load, Skip and Quit.
 
+  Hell: A Cyberpunk Thriller
+    Make a game folder with the installed DOS game (HELL.COM, HELL.DAT,
+    HELL.ML, MAPS.ML, SCRIPT.ML and the rest) and the contents of the CD in
+    a subfolder named cd, and add that game folder. Only the English DOS
+    version is recognised. The original DOS program runs inside the engine.
+    Controls: as in the original. Left click to act, right click to cancel,
+    move the pointer to the top of the screen for the toolbar, Esc skips a
+    movie.
+
   Ripper
     Make a game folder with the files from the INSTALL folder of CD 1
     (RIPPER.EXE, INTERFAC.PL, SOUND.PL, SCRIPT.PL and the rest) and the
@@ -89,7 +100,7 @@ Setting up the games
     Controls: left click to act, Esc skips a movie, move the pointer to the
     top of the screen for the toolbar (WAC, map, save, restore, quit).
 
-All seven games are new work and are marked unstable. Please report bugs at
+All eight games are new work and are marked unstable. Please report bugs at
 https://github.com/Alexbeav/scummvm-blue/issues with a save from just before
 the problem and a screenshot.
 
@@ -101,6 +112,6 @@ Licence
   commit).
 
 Discworld Noir is (c) Perfect Entertainment and GT Interactive; Discworld is a
-trademark of the Terry Pratchett estate. Black Dahlia and Ripper are
-(c) Take-Two Interactive. This project is not affiliated with them or with
+trademark of the Terry Pratchett estate. Black Dahlia, Hell and Ripper
+are (c) Take-Two Interactive. This project is not affiliated with them or with
 the ScummVM team.
