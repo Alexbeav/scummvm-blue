@@ -22,6 +22,7 @@
 
 #include "common/algorithm.h"
 #include "common/file.h"
+#include "common/memstream.h"
 
 #include "hell/library.h"
 
@@ -89,6 +90,8 @@ Common::SeekableReadStream *Library::openMember(const Common::String &name) cons
 	const Common::String base(name.begin(), Common::find(name.begin(), name.end(), '.'));
 	for (const Entry &entry : _entries) {
 		if (entry.name.equalsIgnoreCase(base)) {
+			if (!entry.size)
+				return new Common::MemoryReadStream(nullptr, 0);
 			_stream->seek(entry.offset);
 			return _stream->readStream(entry.size);
 		}

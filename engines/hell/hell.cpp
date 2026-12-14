@@ -96,7 +96,8 @@ bool HellEngine::poll() {
 					_mixer->pauseAll(true);
 					if (_music)
 						_music->pause(true);
-				} else if (event.kbd.ascii) {
+				} else if (event.kbd.keycode != Common::KEYCODE_INVALID && (event.kbd.keycode < Common::KEYCODE_NUMLOCK || event.kbd.keycode > Common::KEYCODE_COMPOSE)) {
+					// Any key but a modifier, as a key press for DOS.
 					pressed = true;
 				}
 			}

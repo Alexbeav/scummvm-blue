@@ -23,6 +23,7 @@
 #ifndef HELL_FLIC_H
 #define HELL_FLIC_H
 
+#include "common/noncopyable.h"
 #include "common/rect.h"
 #include "graphics/surface.h"
 
@@ -36,7 +37,7 @@ namespace Hell {
  * Player for FLI and FLC animations. Frames are drawn straight onto the target
  * surface, because an animation starts on top of the picture that is there.
  */
-class Flic {
+class Flic : Common::NonCopyable {
 public:
 	Flic() : _stream(nullptr), _target(nullptr), _frameCount(0), _frame(0), _width(0), _height(0), _x(0), _y(0), _paletteChanged(false) {}
 	~Flic() { close(); }
