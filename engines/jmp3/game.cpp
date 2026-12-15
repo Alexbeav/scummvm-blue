@@ -190,6 +190,7 @@ void JMP3Engine::warp(bool out, bool fade) {
 	// the fade again themselves; the flat pictures' fade (FUN_00415af0) stays.
 	_pitch = viewPitch;
 	_fov = 90.0f;
+	_view.setFov(_fov);
 	_fade = out && !pano ? 100 : 0;
 	_white = 0;
 	_dirty = true;
@@ -487,7 +488,9 @@ bool JMP3Engine::canLoadGameStateCurrently(Common::U32String *msg) {
 	return !_inWalk || _flat;
 }
 
-void JMP3Engine::syncGame(Common::Serializer &s) {
+bool JMP3Engine::syncGame(Common::Serializer &s) {
+	// No list in a save comes near this; a larger count is a damaged file.
+	const uint32 kMaxList = 4096;
 	int16 world = _worldId, room = _roomId, node = _node;
 	s.syncAsSint16LE(world);
 	s.syncAsSint16LE(room);
@@ -497,16 +500,22 @@ void JMP3Engine::syncGame(Common::Serializer &s) {
 	s.syncBytes((byte *)_flags, kFlagCount);
 	uint32 n = _items.size();
 	s.syncAsUint32LE(n);
+	if (n > kMaxList)
+		return false;
 	_items.resize(n);
 	for (int16 &i : _items)
 		s.syncAsSint16LE(i);
 	n = _biochips.size();
 	s.syncAsUint32LE(n);
+	if (n > kMaxList)
+		return false;
 	_biochips.resize(n);
 	for (int16 &i : _biochips)
 		s.syncAsSint16LE(i);
 	n = _locations.size();
 	s.syncAsUint32LE(n);
+	if (n > kMaxList)
+		return false;
 	_locations.resize(n);
 	for (Location &l : _locations) {
 		s.syncAsSint16LE(l.world);
@@ -539,6 +548,7 @@ void JMP3Engine::syncGame(Common::Serializer &s) {
 	_loadWorld = world;
 	_loadRoom = room;
 	_loadNode = node;
+	return true;
 }
 
 Common::Error JMP3Engine::saveGameStream(Common::WriteStream *stream, bool isAutosave) {
@@ -554,8 +564,7 @@ Common::Error JMP3Engine::loadGameStream(Common::SeekableReadStream *stream) {
 		return Common::Error(Common::kReadingFailed, "Not a Journeyman 3 save");
 	float yaw = _yaw, pitch = _pitch;
 	Common::Serializer s(stream, nullptr);
-	syncGame(s);
-	if (stream->err())
+	if (!syncGame(s) || stream->err())
 		return Common::kReadingFailed;
 	yaw = _yaw;
 	pitch = _pitch;

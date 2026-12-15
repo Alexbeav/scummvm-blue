@@ -482,7 +482,7 @@ void MovieDecoder::readEnabled(const Common::String &name) {
 						out.push_back(enabled);
 				} else if (tag == MKTAG('t', 'k', 'h', 'd')) {
 					enabled = (f.readUint32BE() & 1) != 0;
-				} else if (tag == MKTAG('h', 'd', 'l', 'r') && depth == 3) {
+				} else if (tag == MKTAG('h', 'd', 'l', 'r') && depth == 4) {
 					f.readUint32BE();
 					f.readUint32BE();
 					sound |= f.readUint32BE() == MKTAG('s', 'o', 'u', 'n');
@@ -817,7 +817,8 @@ void JMP3Engine::redraw() {
 		_screen.copyRectToSurface(*_pano, kViewX, kViewY, Common::Rect(0, 0, MIN<int>(_pano->w, kViewWidth), MIN<int>(_pano->h, kViewHeight)));
 	else if (_pano) {
 		updateCamera();
-		_view.render(*_pano, _screen, kViewX, kViewY, _fov);
+		_view.setFov(_fov);
+		_view.render(*_pano, _screen, kViewX, kViewY);
 	}
 	viewEffects(Common::Rect(kViewX, kViewY, kViewX + kViewWidth, kViewY + kViewHeight));
 	if (_ropeLine && _pano) {
@@ -856,6 +857,7 @@ void JMP3Engine::processEvents() {
 		runScriptStep();
 		_inScriptStep = false;
 	}
+	barTick(); // an item held in the bowl starts a drag after a while
 	Common::Event ev;
 	bool walk = false;
 	int next = 0;

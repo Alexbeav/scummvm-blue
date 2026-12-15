@@ -150,7 +150,9 @@ void JMP3Engine::solverFlags(Common::Array<int16> &out) const {
 	for (int i = 1; i < kFlagCount; i++)
 		if (used[i] && !(noise[i] && !set[i]))
 			out.push_back(i);
-	used[0x2d] = true;
+	// The disguise decides which conversations and hotspots apply.
+	if (!used[0x2d] || (noise[0x2d] && !set[0x2d]))
+		out.push_back(0x2d);
 }
 
 /** "flag N V", "at CODE NODE", "room CODE", "item N", "noitem N", "chip N" */
@@ -339,6 +341,7 @@ bool JMP3Engine::solve(const Common::StringArray &a) {
 		}
 		for (int16 it : _items)
 			k += it * 7919; // order does not matter
+		k = k * 31 + _itemList; // the items the current spot accepts
 		return k ^ (k >> 15);
 	};
 	_solveBad = false;

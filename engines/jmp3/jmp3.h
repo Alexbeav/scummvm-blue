@@ -249,7 +249,8 @@ private:
 	int timeRowAt(Common::Point p) const;
 	void drawTimePanel();
 	bool timePanelPress(Common::Point p);
-	void syncGame(Common::Serializer &s);
+	/** False when a loaded save holds an impossible list size. */
+	bool syncGame(Common::Serializer &s);
 	void finishLoad();
 	bool inputArea(Common::Point p) const;
 

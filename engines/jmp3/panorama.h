@@ -87,8 +87,12 @@ public:
 	 * degrees; the rocking turns it further about the view axes.
 	 */
 	void setCamera(float yaw, float pitch, float tiltX = 0, float tiltZ = 0, float rockX = 0, float rockZ = 0);
-	/** <fov> is the horizontal field of view in degrees; the time-jump warp widens it to 179. */
-	void render(const Graphics::Surface &pano, Graphics::Surface &dst, int dstX, int dstY, float fov = 90.0f) const;
+	/**
+	 * <fov> is the horizontal field of view in degrees; the time-jump warp
+	 * widens it to 179. It applies to render() and both conversions.
+	 */
+	void setFov(float fov);
+	void render(const Graphics::Surface &pano, Graphics::Surface &dst, int dstX, int dstY) const;
 	/** Panorama pixel under view pixel (x, y). */
 	void viewToPano(int x, int y, int &px, int &py) const;
 	/** View pixel of a panorama pixel; false behind the camera. */
@@ -96,6 +100,7 @@ public:
 
 private:
 	float _m[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}; // x right, y down, z forward
+	float _focal = kViewWidth / 2; // a 90 degree view
 };
 
 } // End of namespace JMP3
