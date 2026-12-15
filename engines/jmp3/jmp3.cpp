@@ -461,7 +461,8 @@ void MovieDecoder::readEnabled(const Common::String &name) {
 	struct Walker {
 		Common::File &f;
 		Common::Array<bool> &out;
-		bool enabled = true, sound = false;
+		bool enabled, sound;
+		Walker(Common::File &file, Common::Array<bool> &list) : f(file), out(list), enabled(true), sound(false) {}
 		void atoms(int64 end, int depth) {
 			while (f.pos() + 8 <= end && !f.err()) {
 				const int64 at = f.pos();
@@ -489,7 +490,7 @@ void MovieDecoder::readEnabled(const Common::String &name) {
 				f.seek(at + size);
 			}
 		}
-	} walker{f, _enabled};
+	} walker(f, _enabled);
 	walker.atoms(f.size(), 1);
 }
 

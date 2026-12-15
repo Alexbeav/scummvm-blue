@@ -115,7 +115,7 @@ bool Console::cmdWalks(int argc, const char **argv) {
 		return true;
 	for (const Walk &w : r->walks) {
 		if (argc > 1 || w.fromNode == _vm->node())
-			debugPrintf("%4d: %d (%d,%d) -> %d (%d,%d) frames %d-%d%s\n", w.id, w.fromNode, w.fromYaw, w.fromPitch,
+			debugPrintf("%4d: %d (%.1f,%.1f) -> %d (%.1f,%.1f) frames %d-%d%s\n", w.id, w.fromNode, w.fromYaw, w.fromPitch,
 			            w.toNode, w.toYaw, w.toPitch, w.startFrame, w.endFrame, w.isAnim() ? " anim" : "");
 	}
 	return true;
