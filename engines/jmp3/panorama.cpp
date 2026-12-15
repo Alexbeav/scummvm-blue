@@ -134,8 +134,12 @@ void PanoramaView::setCamera(float yaw, float pitch, float tiltX, float tiltZ, f
 	turn(_m, 2, rockZ);
 }
 
+void PanoramaView::setFov(float fov) {
+	_focal = (kViewWidth / 2) / tanf(fov * 0.5f * kDegToRad);
+}
+
 void PanoramaView::viewToPano(int x, int y, int &px, int &py) const {
-	const float f = kViewWidth / 2;
+	const float f = _focal;
 	const float v[3] = {x - kViewWidth / 2 + 0.5f, y - kViewHeight / 2 + 0.5f, f};
 	float d[3];
 	for (int i = 0; i < 3; i++)
@@ -157,16 +161,16 @@ bool PanoramaView::panoToView(int px, int py, int &x, int &y) const {
 		v[i] = _m[0][i] * d[0] + _m[1][i] * d[1] + _m[2][i] * d[2];
 	if (v[2] <= 0.001f)
 		return false;
-	const float f = kViewWidth / 2;
+	const float f = _focal;
 	x = (int)(kViewWidth / 2 + CLIP(f * v[0] / v[2], -10000.0f, 10000.0f));
 	y = (int)(kViewHeight / 2 + CLIP(f * v[1] / v[2], -10000.0f, 10000.0f));
 	return true;
 }
 
-void PanoramaView::render(const Graphics::Surface &pano, Graphics::Surface &dst, int dstX, int dstY, float fov) const {
+void PanoramaView::render(const Graphics::Surface &pano, Graphics::Surface &dst, int dstX, int dstY) const {
 	assert(pano.format == dst.format);
 	const int bpp = dst.format.bytesPerPixel;
-	const float f = (kViewWidth / 2) / tanf(fov * 0.5f * kDegToRad);
+	const float f = _focal;
 	const int pw = pano.w, ph = pano.h;
 
 	for (int y = 0; y < kViewHeight; y++) {

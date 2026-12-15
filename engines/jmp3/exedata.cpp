@@ -53,10 +53,14 @@ bool ExeData::load(const Common::Path &exeName) {
 	if (_image.size() < 0x200 || READ_LE_UINT16(_image.data()) != MKTAG16('Z', 'M'))
 		return false;
 	uint32 pe = READ_LE_UINT32(&_image[0x3c]);
+	if (pe > _image.size() - 0x78)
+		return false;
 	uint16 nsec = READ_LE_UINT16(&_image[pe + 6]);
 	uint16 optSize = READ_LE_UINT16(&_image[pe + 20]);
 	_base = READ_LE_UINT32(&_image[pe + 24 + 28]);
 	uint32 sec = pe + 24 + optSize;
+	if (sec + 40 * nsec > _image.size())
+		return false;
 	for (uint i = 0; i < nsec; i++) {
 		const byte *s = &_image[sec + 40 * i];
 		Section x;
