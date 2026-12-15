@@ -10,6 +10,8 @@ Added in this fork
                                  (English Windows 3-CD version)
   Hell: A Cyberpunk Thriller     new "hell" engine, plays to the ending
   (Take-Two, 1994)               (English DOS CD version)
+  The Journeyman Project 3:      new "jmp3" engine, plays to the ending
+  Legacy of Time (1998)          (English Windows version, GOG copy)
   Riana Rouge (1997)             new "riana" engine, plays to the ending
                                  (English Windows 3-CD version)
   Ripper (Take-Two, 1996)        "ripper" engine (ScummVM pull request 8076),
@@ -76,6 +78,16 @@ Setting up the games
     and Page Down crouch; the system, inventory and travel panels open at
     the top, right and left edges of the screen.
 
+  The Journeyman Project 3: Legacy of Time
+    Add the folder that holds Legacy.exe and the data and J3data folders
+    (the GOG install folder). Only that English Windows version is
+    recognised. Controls: as in the original. Hold the left button to look
+    around (the view turns faster the further the pointer is from the
+    centre), click a hotspot to walk or act and hold it to keep walking,
+    drag items to and from the left bowl, click the centre bowl to change
+    disguise, Esc skips a movie. Ctrl+F5 opens the ScummVM menu for saving
+    and loading.
+
   Riana Rouge
     Make a game folder with Riana.exe from the first CD and the contents of
     the three CDs in subfolders named disk1, disk2 and disk3, and add that
@@ -100,7 +112,7 @@ Setting up the games
     Controls: left click to act, Esc skips a movie, move the pointer to the
     top of the screen for the toolbar (WAC, map, save, restore, quit).
 
-All eight games are new work and are marked unstable. Please report bugs at
+All nine games are new work and are marked unstable. Please report bugs at
 https://github.com/Alexbeav/scummvm-blue/issues with a save from just before
 the problem and a screenshot.
 
