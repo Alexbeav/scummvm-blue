@@ -15,7 +15,7 @@ your own copy of each game.
 | Game | Version recognised | Engine |
 | --- | --- | --- |
 | Black Dahlia (Take 2, 1998) | English Windows, 8 CDs | new `blackdahlia` |
-| Discworld Noir (Perfect Entertainment, 1999) | English Windows, 3 CDs | upstream `tinsel`, completed |
+| Discworld Noir (Perfect Entertainment, 1999) | English Windows, 3 CDs | upstream `tinsel`, with the missing Noir parts added |
 | Hell: A Cyberpunk Thriller (Take-Two, 1994) | English DOS CD | new `hell` |
 | The Journeyman Project 3: Legacy of Time (Presto, 1998) | English Windows (GOG) | new `jmp3` |
 | Riana Rouge (Black Dragon, 1997) | English Windows, 3 CDs | new `riana` |
@@ -24,11 +24,12 @@ your own copy of each game.
 | Tex Murphy: Overseer (Access, 1998) | English Windows (GOG) | `texmurphy` |
 | The X-Files Game (HyperBole, 1998) | English DVD edition | new `xfiles`, a C++ port of [Shiloh](https://github.com/Asterber/shiloh) |
 
-Every game on this list plays from New Game to the ending. For the new
-engines this was checked by a full playthrough using only the inputs a player
-has: no cheat codes, no debugger, no setting game variables, no skipping
-puzzles. A new game is added to Blue only after such a run reaches the ending.
-(Discworld Noir was finished before this rule; its own run is under way.)
+Every game on this list plays from New Game to the ending. For all of them
+but Discworld Noir this was checked by a full playthrough using only the
+inputs a player has: no cheat codes, no debugger, no setting game variables,
+no skipping puzzles. Discworld Noir was played to the ending before that rule
+existed, and its own run under the rule is under way. From now on a game is
+added to Blue only after such a run reaches the ending.
 
 What each one gives you over the original executable is what ScummVM gives
 every game: it runs on a modern 64-bit Windows with no compatibility layer,
